@@ -1,0 +1,2303 @@
+```html
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Çağlar Savaşı: Strateji Simülatörü</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #070b14;
+      color: #f8fafc;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      height: 6px;
+      width: 6px;
+    }
+    .no-scrollbar::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.6);
+      border-radius: 999px;
+    }
+    .no-scrollbar::-webkit-scrollbar-thumb {
+      background: rgba(99, 102, 241, 0.7);
+      border-radius: 999px;
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .animate-float {
+      animation: floatSlow 3.2s ease-in-out infinite;
+    }
+    @keyframes pulseBorder {
+      0%, 100% { box-shadow: 0 0 14px rgba(59, 130, 246, 0.45); }
+      50% { box-shadow: 0 0 26px rgba(59, 130, 246, 0.9); }
+    }
+    .btn-pulse {
+      animation: pulseBorder 2.2s infinite;
+    }
+  </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden bg-slate-950">
+
+  <!-- MAIN GAME CANVAS -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- ===================================================================== -->
+  <!-- ANA EKRAN (MAIN MENU - IMMEDIATE DISPLAY: FLEX, ZERO EXTERNAL DEPS)   -->
+  <!-- ===================================================================== -->
+  <div id="mainMenu" style="display: flex;" class="fixed inset-0 z-50 items-center justify-center bg-slate-950/90 backdrop-blur-md p-3 sm:p-6 overflow-y-auto">
+    <div class="w-full max-w-4xl rounded-3xl border border-slate-700/80 bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950 p-5 sm:p-8 shadow-2xl relative overflow-hidden my-auto">
+      <!-- Ambient Background Glows -->
+      <div class="pointer-events-none absolute -top-28 -left-28 h-64 w-64 rounded-full bg-blue-600/20 blur-3xl"></div>
+      <div class="pointer-events-none absolute -bottom-28 -right-28 h-64 w-64 rounded-full bg-rose-600/20 blur-3xl"></div>
+
+      <!-- Header -->
+      <div class="text-center mb-6">
+        <div class="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-500/10 px-4 py-1 text-xs font-extrabold uppercase tracking-widest text-amber-300 mb-3">
+          <span>⚔️ 6 Çağ • 8 Biyom • Gerçek Zamanlı 2D Savaş</span>
+        </div>
+        <h1 class="text-3xl sm:text-5xl font-black tracking-tight text-white">
+          ÇAĞLAR <span class="bg-gradient-to-r from-blue-400 via-cyan-300 to-rose-400 bg-clip-text text-transparent">SAVAŞI</span>
+        </h1>
+        <p class="mt-2 text-xs sm:text-sm text-slate-300 max-w-xl mx-auto">
+          Mağara adamlarından dev lazer robotlarına kadar ordunu kur, yapının tepesine savunma silahını yerleştir ve düşman kalesini yık!
+        </p>
+      </div>
+
+      <!-- 2 MAIN MODE CARDS -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+
+        <!-- 1. SEÇENEK: EDİTÖR MODU -->
+        <div class="flex flex-col justify-between rounded-2xl border border-blue-500/40 bg-gradient-to-b from-blue-950/50 to-slate-900/95 p-5 shadow-xl">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-500/20 text-2xl border border-blue-400/30">🛠️</span>
+              <span class="rounded-full bg-blue-500/20 px-3 py-1 text-xs font-extrabold text-blue-300">1. SEÇENEK</span>
+            </div>
+            <h2 class="text-xl sm:text-2xl font-black text-white">1. EDİTÖR MODU</h2>
+            <p class="mt-1.5 text-xs text-slate-300 leading-relaxed">
+              İki tarafın da çağını ve biyomu serbestçe seç! İstediğin askeri haritada istediğin noktaya koy veya kaleden gönder.
+            </p>
+
+            <!-- Quick Pre-Battle Editor Selectors -->
+            <div class="mt-4 space-y-2.5 rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <label for="menuBiomeSelect" class="font-bold text-cyan-300">🌍 Biyom:</label>
+                <select id="menuBiomeSelect" class="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-bold text-white focus:border-cyan-400 focus:outline-none">
+                  <option value="0">🌵 Çöl</option>
+                  <option value="1" selected>🌿 Doğa</option>
+                  <option value="2">❄️ Kutup</option>
+                  <option value="3">🐊 Bataklık</option>
+                  <option value="4">🌴 Yağmur Ormanları</option>
+                  <option value="5">🌋 Yanardağlı Bölge</option>
+                  <option value="6">🌧️ Durmaksızın Yağmur Yağan Bölge</option>
+                  <option value="7">🌸 Pembiş Biyom</option>
+                </select>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <label for="menuBlueEraSelect" class="font-bold text-blue-400">🔵 Bizim Çağımız:</label>
+                <select id="menuBlueEraSelect" class="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-bold text-white focus:border-blue-400 focus:outline-none">
+                  <option value="0">🦴 Eski Çağ</option>
+                  <option value="1">⚔️ Orta Çağ</option>
+                  <option value="2">💎 Zümrüt Çağ (Kadınlar)</option>
+                  <option value="3">🗡️ Demir Çağ (Suikastçılar)</option>
+                  <option value="4">🚁 Teknoloji Çağı</option>
+                  <option value="5">🤖 İleri Çağ</option>
+                </select>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <label for="menuRedEraSelect" class="font-bold text-rose-400">🔴 Düşman Çağı:</label>
+                <select id="menuRedEraSelect" class="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-bold text-white focus:border-rose-400 focus:outline-none">
+                  <option value="0">🦴 Eski Çağ</option>
+                  <option value="1">⚔️ Orta Çağ</option>
+                  <option value="2">💎 Zümrüt Çağ (Kadınlar)</option>
+                  <option value="3">🗡️ Demir Çağ (Suikastçılar)</option>
+                  <option value="4">🚁 Teknoloji Çağı</option>
+                  <option value="5">🤖 İleri Çağ</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <button id="btnStartEditor" type="button" class="mt-4 w-full rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 py-3.5 text-sm sm:text-base font-black text-white shadow-lg shadow-blue-600/30 transition hover:from-blue-500 hover:to-indigo-500 active:scale-95 cursor-pointer">
+            🛠️ EDİTÖRÜ BAŞLAT →
+          </button>
+        </div>
+
+        <!-- 2. SEÇENEK: SİMÜLASYON MODU -->
+        <div class="flex flex-col justify-between rounded-2xl border border-rose-500/40 bg-gradient-to-b from-rose-950/50 to-slate-900/95 p-5 shadow-xl">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-rose-500/20 text-2xl border border-rose-400/30">🔥</span>
+              <span class="rounded-full bg-rose-500/20 px-3 py-1 text-xs font-extrabold text-rose-300">2. SEÇENEK</span>
+            </div>
+            <h2 class="text-xl sm:text-2xl font-black text-white">2. SİMÜLASYON MODU</h2>
+            <p class="mt-1.5 text-xs text-slate-300 leading-relaxed">
+              500 Para ve <strong>Eski Çağ</strong> ile başla! Düşman üssünü her yıktığında düşman otomatik çağ atlar ve yeni ordusuyla saldırır.
+            </p>
+
+            <!-- Campaign Progression Overview -->
+            <div class="mt-4 rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-xs space-y-1.5">
+              <div class="font-extrabold text-amber-300 mb-1">🏆 Düşman Çağ Aşamaları:</div>
+              <div class="grid grid-cols-2 gap-1 text-[11px] text-slate-300">
+                <div class="rounded bg-slate-900 px-2 py-1">1. Eski Çağ (Mağara)</div>
+                <div class="rounded bg-slate-900 px-2 py-1">2. Orta Çağ (Kale)</div>
+                <div class="rounded bg-pink-950/60 border border-pink-500/30 px-2 py-1 text-pink-300">3. Zümrüt (Kadınlar)</div>
+                <div class="rounded bg-yellow-950/60 border border-yellow-500/30 px-2 py-1 text-yellow-300">4. Demir (Suikastçılar)</div>
+                <div class="rounded bg-slate-900 px-2 py-1">5. Teknoloji Çağı</div>
+                <div class="rounded bg-slate-900 px-2 py-1">6. İleri Çağ (Final)</div>
+              </div>
+            </div>
+          </div>
+
+          <button id="btnStartSimulation" type="button" class="mt-4 w-full rounded-xl bg-gradient-to-r from-rose-600 via-orange-600 to-amber-500 py-3.5 text-sm sm:text-base font-black text-white shadow-lg shadow-rose-600/30 transition hover:brightness-110 active:scale-95 cursor-pointer">
+            🔥 SİMÜLASYONA BAŞLA →
+          </button>
+        </div>
+
+      </div>
+
+      <!-- Bottom Quick Tips -->
+      <div class="mt-5 flex flex-wrap items-center justify-center gap-2 text-[11px] text-slate-400">
+        <span class="rounded-lg bg-slate-800/80 px-2.5 py-1">🖱️ Haritayı Sürükle / Tekerlek ile Yakınlaştır</span>
+        <span class="rounded-lg bg-slate-800/80 px-2.5 py-1">❤️ Her Askerin Parası = Canı</span>
+        <span class="rounded-lg bg-slate-800/80 px-2.5 py-1">🗼 Yapı Tepesine Savunma Silahı</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- IN-GAME HUD OVERLAY                                                   -->
+  <!-- ===================================================================== -->
+  <div id="hudOverlay" class="pointer-events-none fixed inset-0 z-30 hidden flex-col justify-between p-2.5 sm:p-4">
+
+    <!-- TOP BAR: SOL ÜST & SAĞ ÜST -->
+    <div class="flex items-start justify-between gap-2">
+
+      <!-- SOL ÜST: ANAMENÜ BUTONU & KONTROLLER -->
+      <div class="pointer-events-auto flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <button id="btnMainMenu" type="button" class="flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900/90 px-3 py-2 text-xs sm:text-sm font-extrabold text-white shadow-lg backdrop-blur-md transition hover:border-slate-500 hover:bg-slate-800 active:scale-95">
+          <span>🏠</span>
+          <span>Ana Menü</span>
+        </button>
+
+        <button id="btnPausePlay" type="button" class="flex items-center gap-1 rounded-xl border border-emerald-500/40 bg-emerald-950/90 px-2.5 py-2 text-xs sm:text-sm font-bold text-emerald-300 shadow-lg backdrop-blur-md transition hover:bg-emerald-900 active:scale-95">
+          <span id="pauseIcon">⏸️</span>
+          <span id="pauseText" class="hidden sm:inline">Duraklat</span>
+        </button>
+
+        <button id="btnSpeed" type="button" class="rounded-xl border border-slate-700 bg-slate-900/90 px-2.5 py-2 text-xs sm:text-sm font-black text-amber-300 shadow-lg backdrop-blur-md transition hover:bg-slate-800 active:scale-95">
+          1x
+        </button>
+      </div>
+
+      <!-- ORTA ÜST: DÜŞMAN AŞAMASI BİLGİSİ -->
+      <div id="stageBanner" class="hidden md:flex flex-col items-center rounded-2xl border border-slate-700/80 bg-slate-900/90 px-4 py-1.5 shadow-lg backdrop-blur-md">
+        <span id="stageLabel" class="text-[10px] font-extrabold uppercase tracking-wider text-rose-400">AŞAMA 1 / 6</span>
+        <span id="enemyFactionLabel" class="text-xs font-black text-white">Düşman: Eski Çağ</span>
+      </div>
+
+      <!-- SAĞ ÜST: PARA GÖSTERGESİ, BİYOM GÖSTERGESİ, ÇAĞ GÖSTERGESİ -->
+      <div class="pointer-events-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
+        <!-- Para Göstergesi -->
+        <div class="flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-slate-900/90 px-2.5 sm:px-3 py-1.5 sm:py-2 shadow-lg backdrop-blur-md">
+          <span class="text-base sm:text-lg">💰</span>
+          <div>
+            <div class="text-[9px] sm:text-[10px] font-bold uppercase text-slate-400 leading-none">Para</div>
+            <div id="hudGold" class="text-xs sm:text-sm font-black text-amber-400">500</div>
+          </div>
+          <button id="btnEditorGold" type="button" title="+5000 Para Ekle" class="hidden ml-1 rounded-lg bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-extrabold text-amber-300 hover:bg-amber-500/35">+5000</button>
+        </div>
+
+        <!-- Biyom Göstergesi -->
+        <div class="relative">
+          <button id="btnBiomeDropdown" type="button" class="flex items-center gap-1.5 rounded-xl border border-cyan-500/40 bg-slate-900/90 px-2.5 sm:px-3 py-1.5 sm:py-2 text-left shadow-lg backdrop-blur-md transition hover:border-cyan-400 active:scale-95">
+            <span id="hudBiomeIcon" class="text-base sm:text-lg">🌿</span>
+            <div>
+              <div class="text-[9px] sm:text-[10px] font-bold uppercase text-slate-400 leading-none">Biyom</div>
+              <div id="hudBiomeName" class="text-xs sm:text-sm font-extrabold text-cyan-300">Doğa</div>
+            </div>
+            <span class="text-[10px] text-slate-400">▼</span>
+          </button>
+
+          <div id="biomeMenu" class="hidden absolute right-0 mt-2 w-60 rounded-2xl border border-slate-700 bg-slate-900/95 p-2 shadow-2xl backdrop-blur-xl z-50">
+            <div class="px-2 py-1 text-[11px] font-extrabold uppercase text-slate-400">Harita / Biyom Değiştir</div>
+            <div id="biomeList" class="mt-1 space-y-1 max-h-64 overflow-y-auto no-scrollbar"></div>
+          </div>
+        </div>
+
+        <!-- Çağ Göstergesi -->
+        <div class="relative">
+          <button id="btnEraPanel" type="button" class="flex items-center gap-1.5 rounded-xl border border-indigo-500/50 bg-slate-900/90 px-2.5 sm:px-3 py-1.5 sm:py-2 text-left shadow-lg backdrop-blur-md transition hover:border-indigo-400 active:scale-95">
+            <span id="hudEraIcon" class="text-base sm:text-lg">🦴</span>
+            <div>
+              <div class="text-[9px] sm:text-[10px] font-bold uppercase text-slate-400 leading-none">Çağ</div>
+              <div id="hudEraName" class="text-xs sm:text-sm font-extrabold text-indigo-300">Eski Çağ</div>
+            </div>
+            <span class="text-[10px] text-slate-400">▼</span>
+          </button>
+
+          <div id="eraMenu" class="hidden absolute right-0 mt-2 w-72 sm:w-80 rounded-2xl border border-slate-700 bg-slate-900/95 p-3 shadow-2xl backdrop-blur-xl z-50">
+            <div class="text-xs font-extrabold text-white mb-2">🏛️ Bizim Çağımız (Mavi Takım)</div>
+            <div id="playerEraList" class="space-y-1.5"></div>
+
+            <div id="editorEnemyEraSection" class="hidden mt-3 pt-3 border-t border-slate-700/80">
+              <div class="text-xs font-extrabold text-rose-400 mb-2">🚩 Düşman Çağı (Kırmızı Takım)</div>
+              <div id="enemyEraList" class="grid grid-cols-2 gap-1.5"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- EDİTÖR TAKIM SEÇİCİ ÇUBUĞU -->
+    <div id="editorToolbar" class="pointer-events-auto mx-auto hidden items-center gap-2 rounded-2xl border border-slate-700/80 bg-slate-900/90 px-3 py-1.5 shadow-xl backdrop-blur-md">
+      <span class="text-xs font-bold text-slate-300">Yerleştirme Tarafı:</span>
+      <button id="btnPlaceBlue" type="button" class="rounded-xl bg-blue-600 px-3 py-1 text-xs font-extrabold text-white shadow">🔵 Biz (Mavi)</button>
+      <button id="btnPlaceRed" type="button" class="rounded-xl bg-slate-800 px-3 py-1 text-xs font-extrabold text-slate-300 hover:bg-rose-900/50">🔴 Düşman (Kırmızı)</button>
+      <button id="btnClearUnits" type="button" class="ml-1 rounded-xl border border-slate-600 px-2.5 py-1 text-xs font-bold text-slate-300 hover:bg-slate-800">🧹 Temizle</button>
+    </div>
+
+    <!-- ALT KISIM: ÇEKMECE + SOL ALT (YAPI CANI) + SAĞ ALT (KARAKTER KOY & SİLAH KOY) -->
+    <div class="flex flex-col gap-2">
+
+      <!-- AÇILIR ASKER / SİLAH SEÇİM PANELİ -->
+      <div id="actionDrawer" class="pointer-events-auto hidden mx-auto w-full max-w-4xl rounded-2xl border border-slate-700/90 bg-slate-900/95 p-3 shadow-2xl backdrop-blur-xl">
+        <div class="flex items-center justify-between mb-2 gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="drawerTitle" class="text-xs sm:text-sm font-black text-white">Asker Seç ve Sahaya Koy</span>
+            <span id="placementHint" class="hidden rounded-full bg-blue-500/20 px-2.5 py-0.5 text-[11px] font-bold text-blue-300">
+              Karttan direkt gönder veya haritada istediğin yere tıkla!
+            </span>
+          </div>
+          <button id="btnCloseDrawer" type="button" class="rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-bold text-slate-300 hover:bg-slate-700">✕ Kapat</button>
+        </div>
+        <div id="drawerContent" class="flex gap-2.5 overflow-x-auto pb-1 no-scrollbar"></div>
+      </div>
+
+      <!-- ALT BAR -->
+      <div class="flex items-end justify-between gap-2">
+
+        <!-- SOL ALT: YAPIMIZIN KALAN CANI -->
+        <div class="pointer-events-auto flex flex-col gap-1.5 rounded-2xl border border-blue-500/40 bg-slate-900/90 p-2.5 sm:p-3 shadow-xl backdrop-blur-md min-w-[185px] sm:min-w-[255px]">
+          <div class="flex items-center justify-between text-xs gap-2">
+            <span class="font-extrabold text-blue-400 flex items-center gap-1 truncate">
+              <span>🏰</span>
+              <span id="ourBaseName">Yapımız: Mağara</span>
+            </span>
+            <span id="ourBaseHpText" class="font-black text-white whitespace-nowrap">500 / 500</span>
+          </div>
+          <div class="h-3 w-full overflow-hidden rounded-full bg-slate-800 border border-slate-700">
+            <div id="ourBaseHpBar" class="h-full bg-gradient-to-r from-blue-600 to-cyan-400 transition-all duration-150" style="width: 100%"></div>
+          </div>
+
+          <div class="mt-0.5 flex items-center justify-between text-[11px] gap-2">
+            <span id="enemyBaseName" class="font-bold text-rose-400 truncate">Düşman: Mağara</span>
+            <span id="enemyBaseHpText" class="font-bold text-slate-300 whitespace-nowrap">500 / 500</span>
+          </div>
+          <div class="h-2 w-full overflow-hidden rounded-full bg-slate-800">
+            <div id="enemyBaseHpBar" class="h-full bg-gradient-to-r from-rose-600 to-amber-500 transition-all duration-150" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <!-- ORTA ALT: MİNİ HARİTA -->
+        <div class="pointer-events-auto hidden lg:flex flex-col items-center rounded-2xl border border-slate-700/80 bg-slate-900/85 p-2 shadow-xl backdrop-blur-md">
+          <canvas id="minimapCanvas" width="240" height="46" class="rounded-lg cursor-pointer border border-slate-700"></canvas>
+          <span class="mt-1 text-[10px] font-semibold text-slate-400">Mini Harita (Haritada gezinmek için tıkla/sürükle)</span>
+        </div>
+
+        <!-- SAĞ ALT: KARAKTER KOYMA BUTONU & YAPININ ÜZERİ SİLAH KOYMA BUTONU -->
+        <div class="pointer-events-auto flex flex-wrap items-center justify-end gap-2">
+          <button id="btnOpenTurret" type="button" class="flex items-center gap-2 rounded-2xl border border-amber-500/50 bg-gradient-to-b from-amber-600/30 to-slate-900/95 px-3 sm:px-3.5 py-2.5 sm:py-3 text-xs sm:text-sm font-extrabold text-amber-300 shadow-xl backdrop-blur-md transition hover:border-amber-400 hover:scale-[1.02] active:scale-95">
+            <span class="text-lg">🗼</span>
+            <div class="text-left">
+              <div class="leading-tight">Yapının Üzeri</div>
+              <div class="text-[11px] font-bold text-amber-200/80">Silah Koy</div>
+            </div>
+          </button>
+
+          <button id="btnOpenUnits" type="button" class="btn-pulse flex items-center gap-2 rounded-2xl border border-blue-400/60 bg-gradient-to-r from-blue-600 to-indigo-600 px-3.5 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-extrabold text-white shadow-xl transition hover:from-blue-500 hover:to-indigo-500 hover:scale-[1.02] active:scale-95">
+            <span class="text-lg">⚔️</span>
+            <div class="text-left">
+              <div class="leading-tight">Karakter Koy</div>
+              <div class="text-[11px] font-semibold text-blue-100">Ordu & Birlikler</div>
+            </div>
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST MESSAGE BOX -->
+  <div id="toastBox" class="pointer-events-none fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden">
+    <div id="toastContent" class="rounded-2xl border border-slate-600 bg-slate-900/95 px-5 py-2.5 text-xs sm:text-sm font-extrabold text-white shadow-2xl backdrop-blur-md"></div>
+  </div>
+
+  <!-- STAGE CLEAR / VICTORY / DEFEAT MODAL -->
+  <div id="endModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
+    <div class="w-full max-w-md rounded-3xl border border-slate-700 bg-slate-900 p-7 text-center shadow-2xl">
+      <div id="endEmoji" class="text-5xl mb-3">🏆</div>
+      <h2 id="endTitle" class="text-2xl sm:text-3xl font-black text-white mb-2">Zafer!</h2>
+      <p id="endSubtitle" class="text-sm text-slate-300 mb-6">Düşman yapısını yerle bir ettin!</p>
+      <div class="flex flex-col sm:flex-row gap-3 justify-center">
+        <button id="btnEndNext" type="button" class="rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 px-5 py-3 text-sm font-extrabold text-white shadow-lg hover:from-emerald-500 hover:to-teal-400">
+          Sonraki Savaşa Geç →
+        </button>
+        <button id="btnEndRetry" type="button" class="hidden rounded-xl bg-gradient-to-r from-amber-600 to-orange-500 px-5 py-3 text-sm font-extrabold text-white shadow-lg hover:from-amber-500 hover:to-orange-400">
+          Tekrar Dene (Aynı Seviye) ↻
+        </button>
+        <button id="btnEndMenu" type="button" class="rounded-xl border border-slate-600 bg-slate-800 px-5 py-3 text-sm font-bold text-slate-200 hover:bg-slate-700">
+          Ana Menüye Dön
+        </button>
+      </div>
+    </div>
+  </div>
+
+<script>
+// ============================================================================
+// 1. OYUN VERİ TABANI: 8 BİYOM, 6 ÇAĞ, BİRLİKLER, YAPILAR VE KULE SİLAHLARI
+// ============================================================================
+const WORLD_WIDTH = 3600;
+const GROUND_Y_RATIO = 0.72;
+
+const BIOMES = [
+  { id: 'col', name: 'Çöl', icon: '🌵', skyTop: '#3b1d0e', skyBottom: '#f59e0b', groundTop: '#eab308', groundMid: '#ca8a04', groundDeep: '#713f12', accent: '#fef08a', rain: false },
+  { id: 'doga', name: 'Doğa', icon: '🌿', skyTop: '#0c4a6e', skyBottom: '#38bdf8', groundTop: '#22c55e', groundMid: '#15803d', groundDeep: '#3f2e21', accent: '#86efac', rain: false },
+  { id: 'kutup', name: 'Kutup', icon: '❄️', skyTop: '#0f172a', skyBottom: '#7dd3fc', groundTop: '#f8fafc', groundMid: '#bae6fd', groundDeep: '#334155', accent: '#e0f2fe', rain: false },
+  { id: 'bataklik', name: 'Bataklık', icon: '🐊', skyTop: '#142419', skyBottom: '#3f6212', groundTop: '#4d7c0f', groundMid: '#365314', groundDeep: '#1a2e05', accent: '#bef264', rain: false },
+  { id: 'yagmur_orman', name: 'Yağmur Ormanları', icon: '🌴', skyTop: '#064e3b', skyBottom: '#10b981', groundTop: '#16a34a', groundMid: '#14532d', groundDeep: '#27272a', accent: '#6ee7b7', rain: false },
+  { id: 'yanardag', name: 'Yanardağlı Bölge', icon: '🌋', skyTop: '#1f0707', skyBottom: '#991b1b', groundTop: '#292524', groundMid: '#1c1917', groundDeep: '#ea580c', accent: '#fb923c', rain: false },
+  { id: 'saganak', name: 'Durmaksızın Yağmur Yağan Bölge', icon: '🌧️', skyTop: '#0f172a', skyBottom: '#334155', groundTop: '#334155', groundMid: '#1e293b', groundDeep: '#0f172a', accent: '#93c5fd', rain: true },
+  { id: 'pembis', name: 'Pembiş Biyom', icon: '🌸', skyTop: '#500724', skyBottom: '#f472b6', groundTop: '#f9a8d4', groundMid: '#ec4899', groundDeep: '#831843', accent: '#fbcfe8', rain: false }
+];
+
+const ERAS = [
+  {
+    id: 'eski',
+    name: 'Eski Çağ',
+    factionName: 'Eski Çağ',
+    icon: '🦴',
+    unlockCost: 0,
+    specialTint: null,
+    base: { name: 'Mağara', maxHp: 500 },
+    turret: {
+      name: 'Kaya Yuvarlayan Adam',
+      cost: 100,
+      damage: 100,
+      cooldown: 2.1,
+      range: 520,
+      projType: 'boulder',
+      desc: 'Yapının önüne gelenlerin üstüne kaya yuvarlar (100 Hasar)'
+    },
+    units: [
+      { id: 'caveman', name: 'Sopalı Mağara Adamı', cost: 10, hp: 10, dmg: 6, range: 36, speed: 62, atkRate: 0.9, type: 'infantry', weapon: 'club', scale: 0.95 },
+      { id: 'cave_archer', name: 'Okçu Kadınlar', cost: 40, hp: 40, dmg: 14, range: 240, speed: 56, atkRate: 1.25, type: 'archer', weapon: 'bow', female: true, scale: 0.95 },
+      { id: 'cave_leader', name: 'Lider', cost: 100, hp: 100, dmg: 26, range: 44, speed: 60, atkRate: 0.95, type: 'hero', weapon: 'spear', scale: 1.15 },
+      { id: 'dino_rider', name: 'Dinozora Binen Vahşi', cost: 280, hp: 280, dmg: 55, range: 58, speed: 72, atkRate: 1.1, type: 'dino_rider', weapon: 'spear', scale: 1.45 },
+      { id: 'trex', name: 'T-Rex', cost: 400, hp: 400, dmg: 90, range: 68, speed: 54, atkRate: 1.35, type: 'trex', weapon: 'bite', scale: 1.75 }
+    ]
+  },
+  {
+    id: 'orta',
+    name: 'Orta Çağ',
+    factionName: 'Orta Çağ',
+    icon: '⚔️',
+    unlockCost: 2500,
+    specialTint: null,
+    base: { name: 'Kale', maxHp: 750 },
+    turret: {
+      name: 'Minik Mancınık',
+      cost: 150,
+      damage: 110,
+      cooldown: 2.0,
+      range: 620,
+      projType: 'stone',
+      desc: 'Kale tepesinden taş fırlatır (110 Hasar)'
+    },
+    units: [
+      { id: 'knight', name: 'Şövalye', cost: 30, hp: 30, dmg: 12, range: 40, speed: 58, atkRate: 0.9, type: 'armored', weapon: 'sword', scale: 1.0 },
+      { id: 'spartan', name: 'Spartalı Asker', cost: 40, hp: 40, dmg: 16, range: 46, speed: 62, atkRate: 0.85, type: 'spartan', weapon: 'spear_shield', scale: 1.02 },
+      { id: 'vet_archer', name: 'Deneyimli Okçu', cost: 50, hp: 50, dmg: 18, range: 280, speed: 56, atkRate: 1.1, type: 'archer', weapon: 'bow', scale: 1.0 },
+      { id: 'dual_axe', name: 'Çift Baltalı Asker', cost: 65, hp: 65, dmg: 26, range: 42, speed: 66, atkRate: 0.8, type: 'berserker', weapon: 'dual_axe', scale: 1.05 },
+      { id: 'king', name: 'Kral', cost: 100, hp: 100, dmg: 34, range: 46, speed: 55, atkRate: 0.95, type: 'royalty', weapon: 'greatsword', crown: true, scale: 1.15 },
+      { id: 'queen', name: 'Kraliçe', cost: 100, hp: 100, dmg: 32, range: 260, speed: 58, atkRate: 1.0, type: 'royalty', weapon: 'royal_bow', female: true, crown: true, scale: 1.12 },
+      { id: 'catapult', name: 'Mancınık', cost: 140, hp: 140, dmg: 65, range: 420, speed: 34, atkRate: 2.3, type: 'siege', weapon: 'catapult', scale: 1.4 }
+    ]
+  },
+  {
+    id: 'zumrut',
+    name: 'Zümrüt Çağ',
+    factionName: 'Kadınlar Birliği (Pembe)',
+    icon: '💎',
+    unlockCost: 5000,
+    specialTint: '#ec4899',
+    base: { name: 'Süslü Kale', maxHp: 750 },
+    turret: {
+      name: 'Deneyimli Kadın Okçu',
+      cost: 70,
+      damage: 55,
+      cooldown: 1.15,
+      range: 650,
+      projType: 'pink_arrow',
+      desc: 'Seri zümrüt oklar atar (55 Hasar)'
+    },
+    units: [
+      { id: 'f_archer', name: 'Okçu Kadınlar', cost: 50, hp: 50, dmg: 20, range: 290, speed: 60, atkRate: 1.0, type: 'archer', weapon: 'bow', female: true, pink: true, scale: 1.0 },
+      { id: 'f_knight', name: 'Şövalye Kadınlar', cost: 65, hp: 65, dmg: 25, range: 42, speed: 64, atkRate: 0.85, type: 'armored', weapon: 'sword', female: true, pink: true, scale: 1.03 },
+      { id: 'f_mace', name: 'Gürz Taşıyan Kadın Asker', cost: 75, hp: 75, dmg: 32, range: 44, speed: 60, atkRate: 0.95, type: 'armored', weapon: 'mace', female: true, pink: true, scale: 1.06 },
+      { id: 'f_queen_archer', name: 'Güçlü Okçu Kraliçe', cost: 100, hp: 100, dmg: 42, range: 330, speed: 62, atkRate: 0.9, type: 'royalty', weapon: 'royal_bow', female: true, crown: true, pink: true, scale: 1.15 },
+      { id: 'f_catapult', name: 'Mancınık Kullanan Kadınlar', cost: 140, hp: 140, dmg: 70, range: 440, speed: 36, atkRate: 2.2, type: 'siege', weapon: 'catapult', female: true, pink: true, scale: 1.4 }
+    ]
+  },
+  {
+    id: 'demir',
+    name: 'Demir Çağ',
+    factionName: 'Suikastçılar (Sarı)',
+    icon: '🗡️',
+    unlockCost: 10000,
+    specialTint: '#eab308',
+    base: { name: 'Saray', maxHp: 1000 },
+    turret: {
+      name: 'Top Atan Makine',
+      cost: 200,
+      damage: 130,
+      cooldown: 1.85,
+      range: 680,
+      projType: 'cannonball',
+      desc: 'Saray tepesinden gülle fırlatır (130 Hasar)'
+    },
+    units: [
+      { id: 'assassin_dual', name: 'Suikastçı İki Kılıçlı', cost: 50, hp: 50, dmg: 26, range: 42, speed: 82, atkRate: 0.7, type: 'assassin', weapon: 'dual_sword', yellow: true, scale: 1.02 },
+      { id: 'horse_archer', name: 'Atlı Okçu Askerler', cost: 70, hp: 70, dmg: 26, range: 300, speed: 88, atkRate: 0.95, type: 'cavalry', weapon: 'bow', yellow: true, scale: 1.25 },
+      { id: 'horse_spear', name: 'Atlı Mızraklı Askerler', cost: 75, hp: 75, dmg: 34, range: 54, speed: 92, atkRate: 0.85, type: 'cavalry', weapon: 'lance', yellow: true, scale: 1.25 },
+      { id: 'horse_king', name: 'Atlı Gürz Taşıyan Kral', cost: 110, hp: 110, dmg: 48, range: 54, speed: 86, atkRate: 0.9, type: 'cavalry', weapon: 'mace', crown: true, yellow: true, scale: 1.32 },
+      { id: 'horse_queen', name: 'Atlı Deneyimli Okçu Kraliçe', cost: 110, hp: 110, dmg: 46, range: 340, speed: 90, atkRate: 0.85, type: 'cavalry', weapon: 'royal_bow', female: true, crown: true, yellow: true, scale: 1.3 },
+      { id: 'fire_catapult', name: 'Ateşli Odun Atan Mancınık', cost: 150, hp: 150, dmg: 80, range: 460, speed: 36, atkRate: 2.1, type: 'siege', weapon: 'fire_catapult', yellow: true, scale: 1.42 }
+    ]
+  },
+  {
+    id: 'teknoloji',
+    name: 'Teknoloji Çağı',
+    factionName: 'Teknoloji Çağı',
+    icon: '🚁',
+    unlockCost: 20000,
+    specialTint: null,
+    base: { name: 'Askeri Üs', maxHp: 2500 },
+    turret: {
+      name: 'Taramalı Silah',
+      cost: 350,
+      damage: 30,
+      cooldown: 0.28,
+      range: 720,
+      projType: 'bullet',
+      desc: 'Ard arda seri mermiler sıkar (Her mermi 30 Hasar)'
+    },
+    units: [
+      { id: 'rifleman', name: 'Silahlı Asker', cost: 70, hp: 70, dmg: 22, range: 320, speed: 62, atkRate: 0.55, type: 'modern_infantry', weapon: 'rifle', scale: 1.02 },
+      { id: 'commander', name: 'Komutan', cost: 100, hp: 100, dmg: 32, range: 340, speed: 64, atkRate: 0.5, type: 'modern_infantry', weapon: 'heavy_rifle', hat: true, scale: 1.08 },
+      { id: 'armored_car', name: 'Silahlı Araç', cost: 125, hp: 125, dmg: 38, range: 360, speed: 84, atkRate: 0.6, type: 'vehicle', weapon: 'turret_mg', scale: 1.35 },
+      { id: 'heli', name: 'Silahlı Helikopter', cost: 175, hp: 175, dmg: 48, range: 380, speed: 78, atkRate: 0.65, type: 'air_heli', weapon: 'autocannon', flying: true, scale: 1.45 },
+      { id: 'jet', name: 'Silahlı Uçak', cost: 175, hp: 175, dmg: 54, range: 400, speed: 95, atkRate: 0.7, type: 'air_plane', weapon: 'autocannon', flying: true, scale: 1.45 },
+      { id: 'tank', name: 'Tank', cost: 200, hp: 200, dmg: 95, range: 430, speed: 46, atkRate: 1.5, type: 'tank', weapon: 'cannon', scale: 1.55 },
+      { id: 'missile_jet', name: 'Füze Atan Uçak', cost: 250, hp: 250, dmg: 115, range: 460, speed: 92, atkRate: 1.35, type: 'air_plane', weapon: 'missile', flying: true, scale: 1.55 }
+    ]
+  },
+  {
+    id: 'ileri',
+    name: 'İleri Çağ',
+    factionName: 'İleri Çağ',
+    icon: '🤖',
+    unlockCost: 30000,
+    specialTint: null,
+    base: { name: 'Yüksek Güvenlikli Uzay Binası', maxHp: 3500 },
+    turret: {
+      name: 'Kırmızı Lazer Atan Makine',
+      cost: 450,
+      damage: 150,
+      cooldown: 1.15,
+      range: 780,
+      projType: 'red_laser',
+      desc: 'Yüksek enerjili kırmızı lazer ışını (150 Hasar)'
+    },
+    units: [
+      { id: 'cyber_soldier', name: 'Siber Asker', cost: 80, hp: 80, dmg: 30, range: 340, speed: 68, atkRate: 0.5, type: 'cyber_infantry', weapon: 'plasma_rifle', scale: 1.05 },
+      { id: 'cyber_cmd', name: 'Siber Komutan', cost: 100, hp: 100, dmg: 40, range: 360, speed: 70, atkRate: 0.45, type: 'cyber_infantry', weapon: 'plasma_cannon', visor: true, scale: 1.12 },
+      { id: 'robot_soldier', name: 'Asker Robot', cost: 120, hp: 120, dmg: 48, range: 340, speed: 62, atkRate: 0.55, type: 'mech', weapon: 'dual_laser', scale: 1.25 },
+      { id: 'laser_plane', name: 'Lazer Uçak', cost: 260, hp: 260, dmg: 85, range: 440, speed: 102, atkRate: 0.75, type: 'ufo_jet', weapon: 'laser_beam', flying: true, scale: 1.5 },
+      { id: 'laser_heli', name: 'Lazer Helikopteri', cost: 260, hp: 260, dmg: 82, range: 420, speed: 86, atkRate: 0.7, type: 'cyber_heli', weapon: 'laser_beam', flying: true, scale: 1.5 },
+      { id: 'laser_tank', name: 'Lazer Tankı', cost: 280, hp: 280, dmg: 125, range: 470, speed: 52, atkRate: 1.25, type: 'laser_tank', weapon: 'heavy_laser', scale: 1.65 },
+      { id: 'mothership', name: 'Dev Uçan Uzay Gemisi', cost: 500, hp: 500, dmg: 165, range: 500, speed: 64, atkRate: 1.1, type: 'spaceship', weapon: 'orbital_laser', flying: true, scale: 2.0 },
+      { id: 'boss_robot', name: 'Dev Boss Robot', cost: 750, hp: 750, dmg: 220, range: 420, speed: 42, atkRate: 1.2, type: 'boss_mech', weapon: 'mega_laser', scale: 2.25 }
+    ]
+  }
+];
+
+// ============================================================================
+// 2. OYUN DURUMU (STATE)
+// ============================================================================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const miniCanvas = document.getElementById('minimapCanvas');
+const miniCtx = miniCanvas ? miniCanvas.getContext('2d') : null;
+
+const state = {
+  mode: 'menu', // 'menu' | 'editor' | 'simulation'
+  paused: false,
+  speedMultiplier: 1,
+  gold: 500,
+  biomeIndex: 1, // Default: Doğa
+  playerEraIndex: 0,
+  enemyEraIndex: 0,
+  simStage: 0,
+  editorPlaceTeam: 'blue',
+  selectedUnitToPlace: null,
+  activeDrawer: null, // null | 'units' | 'turret'
+
+  camera: {
+    x: 0,
+    zoom: 1,
+    dragging: false,
+    dragStartX: 0,
+    camStartX: 0,
+    movedDistance: 0
+  },
+
+  blueBase: {
+    x: 170,
+    hp: 500,
+    maxHp: 500,
+    turret: null,
+    turretCd: 0
+  },
+  redBase: {
+    x: WORLD_WIDTH - 170,
+    hp: 500,
+    maxHp: 500,
+    turret: null,
+    turretCd: 0
+  },
+
+  units: [],
+  projectiles: [],
+  particles: [],
+  raindrops: [],
+  biomeProps: [],
+
+  aiSpawnTimer: 2.0,
+  aiGold: 500,
+  aiIncomeTimer: 0,
+  time: 0
+};
+
+let stageCountdownInterval = null;
+let toastTimeout = null;
+
+// ============================================================================
+// 3. YARDIMCI FONKSİYONLAR & BİLDİRİMLER
+// ============================================================================
+function showToast(msg) {
+  const box = document.getElementById('toastBox');
+  const content = document.getElementById('toastContent');
+  content.textContent = msg;
+  box.classList.remove('hidden');
+  clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => {
+    box.classList.add('hidden');
+  }, 2600);
+}
+
+function getGroundY() {
+  return canvas.height * GROUND_Y_RATIO;
+}
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  clampCamera();
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+function clampCamera() {
+  const viewW = canvas.width / state.camera.zoom;
+  const maxCamX = Math.max(0, WORLD_WIDTH - viewW);
+  state.camera.x = Math.max(0, Math.min(maxCamX, state.camera.x));
+}
+
+function screenToWorldX(clientX) {
+  return state.camera.x + clientX / state.camera.zoom;
+}
+
+// ============================================================================
+// 4. BİYOM DEKORLARI & YAĞMUR PARÇACIKLARI
+// ============================================================================
+function generateBiomeProps() {
+  state.biomeProps = [];
+  for (let i = 0; i < 65; i++) {
+    state.biomeProps.push({
+      x: 260 + Math.random() * (WORLD_WIDTH - 520),
+      scale: 0.65 + Math.random() * 0.85,
+      variant: Math.floor(Math.random() * 3),
+      parallax: 0.78 + Math.random() * 0.22
+    });
+  }
+  state.raindrops = [];
+  for (let i = 0; i < 160; i++) {
+    state.raindrops.push({
+      x: Math.random() * WORLD_WIDTH,
+      y: Math.random() * 1000,
+      len: 14 + Math.random() * 14,
+      speed: 550 + Math.random() * 250
+    });
+  }
+}
+generateBiomeProps();
+
+// ============================================================================
+// 5. ÜS (YAPI) KURULUMU VE OYUN BAŞLATMA
+// ============================================================================
+function setupBasesForCurrentEras(keepHpRatio = false) {
+  const pEra = ERAS[state.playerEraIndex];
+  const eEra = ERAS[state.enemyEraIndex];
+
+  const blueRatio = keepHpRatio && state.blueBase.maxHp > 0 ? (state.blueBase.hp / state.blueBase.maxHp) : 1;
+  state.blueBase.maxHp = pEra.base.maxHp;
+  state.blueBase.hp = Math.max(1, Math.round(pEra.base.maxHp * blueRatio));
+  state.blueBase.x = 170;
+
+  state.redBase.maxHp = eEra.base.maxHp;
+  state.redBase.hp = eEra.base.maxHp;
+  state.redBase.x = WORLD_WIDTH - 170;
+}
+
+function startGame(mode) {
+  clearInterval(stageCountdownInterval);
+  stageCountdownInterval = null;
+
+  state.mode = mode;
+  state.paused = false;
+  state.speedMultiplier = 1;
+  state.units = [];
+  state.projectiles = [];
+  state.particles = [];
+  state.selectedUnitToPlace = null;
+  state.activeDrawer = null;
+
+  if (mode === 'editor') {
+    state.biomeIndex = parseInt(document.getElementById('menuBiomeSelect').value, 10) || 1;
+    state.playerEraIndex = parseInt(document.getElementById('menuBlueEraSelect').value, 10) || 0;
+    state.enemyEraIndex = parseInt(document.getElementById('menuRedEraSelect').value, 10) || 0;
+    state.gold = 99999;
+    state.blueBase.turret = null;
+    state.redBase.turret = null;
+    document.getElementById('editorToolbar').classList.remove('hidden');
+    document.getElementById('editorToolbar').classList.add('flex');
+    document.getElementById('btnEditorGold').classList.remove('hidden');
+  } else {
+    state.simStage = 0;
+    state.playerEraIndex = 0;
+    state.enemyEraIndex = 0;
+    state.biomeIndex = 1; // Doğa ile başla
+    state.gold = 500;
+    state.aiGold = 250;
+    state.aiSpawnTimer = 1.4;
+    state.blueBase.turret = null;
+    state.redBase.turret = null;
+    document.getElementById('editorToolbar').classList.add('hidden');
+    document.getElementById('editorToolbar').classList.remove('flex');
+    document.getElementById('btnEditorGold').classList.add('hidden');
+  }
+
+  generateBiomeProps();
+  setupBasesForCurrentEras(false);
+
+  // Focus camera near player's base
+  state.camera.zoom = window.innerWidth < 640 ? 0.78 : 1.0;
+  state.camera.x = 0;
+
+  // Hide Main Menu, Show HUD
+  document.getElementById('mainMenu').style.display = 'none';
+  document.getElementById('endModal').classList.add('hidden');
+  document.getElementById('endModal').classList.remove('flex');
+  document.getElementById('hudOverlay').classList.remove('hidden');
+  document.getElementById('hudOverlay').classList.add('flex');
+  document.getElementById('actionDrawer').classList.add('hidden');
+
+  updateHUD();
+  showToast(mode === 'editor'
+    ? '🛠️ Editör Modu Hazır! Sağ alttan karakter seçip haritaya yerleştir.'
+    : '🔥 Simülasyon Başladı! 500 Para ile Eski Çağ ordunu kur!');
+}
+
+// ============================================================================
+// 6. ASKER OLUŞTURMA, KULE SİLAHI VE ÇAĞ ATLAMA
+// ============================================================================
+function spawnUnit(team, unitDef, customX = null, free = false) {
+  const isBlue = team === 'blue';
+  if (isBlue && !free) {
+    if (state.gold < unitDef.cost) {
+      showToast(`❌ Yetersiz Para! Gereken: ${unitDef.cost} 💰`);
+      return false;
+    }
+    state.gold -= unitDef.cost;
+  }
+
+  const spawnX = customX !== null
+    ? Math.max(250, Math.min(WORLD_WIDTH - 250, customX))
+    : (isBlue ? state.blueBase.x + 95 : state.redBase.x - 95);
+
+  // Slight vertical lane offset for visual depth
+  const laneOffset = unitDef.flying ? (-125 - Math.random() * 45) : (-6 + Math.random() * 14);
+
+  state.units.push({
+    id: Math.random().toString(36).slice(2),
+    team,
+    def: unitDef,
+    x: spawnX,
+    laneOffset,
+    hp: unitDef.hp,
+    maxHp: unitDef.hp,
+    atkTimer: 0,
+    walkPhase: Math.random() * Math.PI * 2,
+    hitFlash: 0
+  });
+
+  updateHUD();
+  return true;
+}
+
+function buyTowerTurret() {
+  const era = ERAS[state.playerEraIndex];
+  const t = era.turret;
+  if (state.gold < t.cost) {
+    showToast(`❌ Yetersiz Para! Gereken: ${t.cost} 💰`);
+    return;
+  }
+  state.gold -= t.cost;
+  state.blueBase.turret = { ...t };
+  state.blueBase.turretCd = 0.2;
+  updateHUD();
+  renderTurretDrawer();
+  showToast(`🗼 Yapının tepesine "${t.name}" yerleştirildi!`);
+}
+
+function upgradePlayerEra(targetIndex) {
+  if (state.mode === 'editor') {
+    state.playerEraIndex = targetIndex;
+    setupBasesForCurrentEras(false);
+    updateHUD();
+    if (state.activeDrawer === 'units') renderUnitDrawer();
+    if (state.activeDrawer === 'turret') renderTurretDrawer();
+    showToast(`🏛️ Bizim çağımız "${ERAS[targetIndex].name}" olarak değiştirildi!`);
+    return;
+  }
+
+  if (targetIndex !== state.playerEraIndex + 1) return;
+  const nextEra = ERAS[targetIndex];
+  if (state.gold < nextEra.unlockCost) {
+    showToast(`❌ Çağ atlamak için ${nextEra.unlockCost.toLocaleString('tr-TR')} Para gerekli!`);
+    return;
+  }
+
+  state.gold -= nextEra.unlockCost;
+  state.playerEraIndex = targetIndex;
+  setupBasesForCurrentEras(false);
+  updateHUD();
+  if (state.activeDrawer === 'units') renderUnitDrawer();
+  if (state.activeDrawer === 'turret') renderTurretDrawer();
+  showToast(`🎉 Tebrikler! ${nextEra.name} çağına geçtin!`);
+}
+
+// ============================================================================
+// 7. SİMÜLASYON DÜŞMAN YAPAY ZEKASI VE AŞAMA GEÇİŞİ
+// ============================================================================
+function updateEnemyAI(dt) {
+  if (state.mode !== 'simulation') return;
+
+  const enemyEra = ERAS[state.enemyEraIndex];
+  // Passive gold income for enemy scales slightly with stage
+  state.aiGold += (28 + state.simStage * 22) * dt;
+  state.aiSpawnTimer -= dt;
+
+  if (state.aiSpawnTimer <= 0) {
+    // Filter units enemy can afford
+    const affordable = enemyEra.units.filter(u => u.cost <= state.aiGold);
+    if (affordable.length > 0) {
+      // Weighted random pick
+      const pick = affordable[Math.floor(Math.random() * affordable.length)];
+      state.aiGold -= pick.cost;
+      spawnUnit('red', pick, null, true);
+      state.aiSpawnTimer = Math.max(1.2, 2.6 - state.simStage * 0.15 + Math.random() * 1.1);
+    } else {
+      state.aiSpawnTimer = 0.8;
+    }
+  }
+
+  // Enemy buys its own tower turret once it saves enough gold
+  if (!state.redBase.turret && state.aiGold >= enemyEra.turret.cost + 80) {
+    state.aiGold -= enemyEra.turret.cost;
+    state.redBase.turret = { ...enemyEra.turret };
+  }
+}
+
+function advanceSimulationStage() {
+  clearInterval(stageCountdownInterval);
+  stageCountdownInterval = null;
+
+  if (state.mode === 'simulation' && state.simStage < ERAS.length - 1) {
+    state.simStage++;
+    state.enemyEraIndex = state.simStage;
+    state.units = [];
+    state.projectiles = [];
+    state.particles = [];
+    state.redBase.turret = null;
+
+    // Reward player for destroying enemy base
+    const bonusGold = 450 + state.simStage * 450;
+    state.gold += bonusGold;
+
+    // Setup new enemy era base & restore our base
+    setupBasesForCurrentEras(false);
+
+    // Switch biome for next chapter
+    state.biomeIndex = (state.biomeIndex + 1) % BIOMES.length;
+    generateBiomeProps();
+
+    document.getElementById('endModal').classList.add('hidden');
+    document.getElementById('endModal').classList.remove('flex');
+    state.paused = false;
+
+    // Enemy immediately spawns vanguard unit of the new era and attacks!
+    const nextEnemyEra = ERAS[state.enemyEraIndex];
+    state.aiGold = 250 + state.simStage * 180;
+    state.aiSpawnTimer = 0.6;
+    spawnUnit('red', nextEnemyEra.units[0], null, true);
+
+    updateHUD();
+    showToast(`⚔️ Düşman ${nextEnemyEra.name} (${nextEnemyEra.factionName}) çağına atladı ve saldırıyor! (+${bonusGold} Para)`);
+  }
+}
+
+function retryCurrentSimulationStage() {
+  clearInterval(stageCountdownInterval);
+  stageCountdownInterval = null;
+
+  state.units = [];
+  state.projectiles = [];
+  state.particles = [];
+  state.redBase.turret = null;
+  state.gold = Math.max(state.gold, 500 + state.simStage * 300);
+  state.aiGold = 200 + state.simStage * 150;
+  state.aiSpawnTimer = 1.1;
+
+  setupBasesForCurrentEras(false);
+
+  document.getElementById('endModal').classList.add('hidden');
+  document.getElementById('endModal').classList.remove('flex');
+  state.paused = false;
+
+  updateHUD();
+  showToast(`↻ Aşama ${state.simStage + 1} (${ERAS[state.enemyEraIndex].name}) yeniden başladı!`);
+}
+
+function triggerMatchEnd(playerWon) {
+  state.paused = true;
+  clearInterval(stageCountdownInterval);
+  stageCountdownInterval = null;
+
+  const modal = document.getElementById('endModal');
+  const emoji = document.getElementById('endEmoji');
+  const title = document.getElementById('endTitle');
+  const sub = document.getElementById('endSubtitle');
+  const btnNext = document.getElementById('btnEndNext');
+  const btnRetry = document.getElementById('btnEndRetry');
+
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+  btnRetry.classList.add('hidden');
+
+  if (playerWon) {
+    if (state.mode === 'simulation' && state.simStage < ERAS.length - 1) {
+      const nextEra = ERAS[state.simStage + 1];
+      let countdown = 2.5;
+      emoji.textContent = '💥';
+      title.textContent = 'DÜŞMAN YAPISI YIKILDI!';
+      sub.textContent = `Düşman ${nextEra.name} (${nextEra.factionName}) Çağına Atladı ve Saldırıya Geçiyor! (${countdown.toFixed(1)} sn)`;
+      btnNext.classList.remove('hidden');
+      btnNext.textContent = `SONRAKİ SAVAŞA GEÇ (${nextEra.name}) →`;
+
+      stageCountdownInterval = setInterval(() => {
+        countdown = Math.max(0, countdown - 0.1);
+        sub.textContent = `Düşman ${nextEra.name} (${nextEra.factionName}) Çağına Atladı ve Saldırıya Geçiyor! (${countdown.toFixed(1)} sn)`;
+        if (countdown <= 0) {
+          advanceSimulationStage();
+        }
+      }, 100);
+    } else {
+      emoji.textContent = '👑';
+      title.textContent = 'BÜYÜK ZAFER!';
+      sub.textContent = state.mode === 'simulation'
+        ? 'İLERİ ÇAĞI DA YENDİN VE TÜM ÇAĞLARI FETHETTİN!'
+        : 'Düşman yapısını yerle bir ettin!';
+      btnNext.classList.add('hidden');
+    }
+  } else {
+    emoji.textContent = '🛡️';
+    title.textContent = 'Yapımız Yıkıldı!';
+    sub.textContent = 'Ordunu güçlendirip kule silahını kurarak aynı seviyeyi tekrar deneyebilirsin.';
+    btnNext.classList.add('hidden');
+    if (state.mode === 'simulation') {
+      btnRetry.classList.remove('hidden');
+    }
+  }
+}
+
+// ============================================================================
+// 8. SAVAŞ FİZİĞİ, SIRALI ÖN SAF ÇATIŞMASI VE MERMİLER
+// ============================================================================
+function spawnParticles(x, y, color, count = 8) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const spd = 40 + Math.random() * 140;
+    state.particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * spd,
+      vy: Math.sin(angle) * spd - 40,
+      life: 0.35 + Math.random() * 0.35,
+      maxLife: 0.7,
+      color,
+      size: 2.5 + Math.random() * 3.5
+    });
+  }
+}
+
+function fireProjectile(team, x, y, targetX, targetY, damage, projType) {
+  const dx = targetX - x;
+  const dy = targetY - y;
+  const dist = Math.max(1, Math.hypot(dx, dy));
+  const speed = projType === 'red_laser' || projType === 'laser_beam' ? 980
+    : projType === 'bullet' ? 860
+    : projType === 'boulder' || projType === 'stone' || projType === 'catapult' ? 430
+    : 620;
+
+  state.projectiles.push({
+    team,
+    x,
+    y,
+    vx: (dx / dist) * speed,
+    vy: (dy / dist) * speed - ((projType === 'boulder' || projType === 'stone' || projType === 'catapult') ? 140 : 0),
+    gravity: (projType === 'boulder' || projType === 'stone' || projType === 'catapult') ? 320 : 0,
+    damage,
+    projType,
+    life: 2.4
+  });
+}
+
+function updateSimulation(dt) {
+  if (state.mode === 'menu' || state.paused) return;
+
+  state.time += dt;
+  const groundY = getGroundY();
+
+  // Rain animation update
+  if (BIOMES[state.biomeIndex].rain) {
+    for (const r of state.raindrops) {
+      r.y += r.speed * dt;
+      r.x -= 95 * dt;
+      if (r.y > canvas.height) {
+        r.y = -20;
+        r.x = Math.random() * WORLD_WIDTH;
+      }
+    }
+  }
+
+  // Enemy AI in Simulation Mode
+  updateEnemyAI(dt);
+
+  // Sort units by X so frontline units are processed in order
+  const blueUnits = state.units.filter(u => u.team === 'blue').sort((a, b) => b.x - a.x);
+  const redUnits = state.units.filter(u => u.team === 'red').sort((a, b) => a.x - b.x);
+
+  // Update each unit
+  for (const u of state.units) {
+    if (u.hitFlash > 0) u.hitFlash = Math.max(0, u.hitFlash - dt * 4);
+    u.atkTimer = Math.max(0, u.atkTimer - dt);
+
+    const isBlue = u.team === 'blue';
+    const dir = isBlue ? 1 : -1;
+    const allies = isBlue ? blueUnits : redUnits;
+    const enemies = isBlue ? redUnits : blueUnits;
+    const enemyBase = isBlue ? state.redBase : state.blueBase;
+
+    // Find closest enemy unit in front
+    let closestEnemy = null;
+    let closestDist = Infinity;
+    for (const e of enemies) {
+      const d = (e.x - u.x) * dir;
+      if (d >= -20 && d < closestDist) {
+        closestDist = d;
+        closestEnemy = e;
+      }
+    }
+
+    // Distance to enemy base
+    const distToEnemyBase = (enemyBase.x - u.x) * dir - 65;
+
+    // Check friendly spacing so melee units form sequential frontline queues instead of stacking
+    let blockedByAlly = false;
+    if (!u.def.flying) {
+      const myIdx = allies.indexOf(u);
+      if (myIdx > 0) {
+        const allyAhead = allies[myIdx - 1];
+        if (!allyAhead.def.flying) {
+          const gap = (allyAhead.x - u.x) * dir;
+          if (gap < 34) {
+            blockedByAlly = true;
+          }
+        }
+      }
+    }
+
+    // Determine target (enemy unit or enemy base)
+    const inRangeOfUnit = closestEnemy && closestDist <= u.def.range;
+    const inRangeOfBase = distToEnemyBase <= u.def.range;
+
+    if (inRangeOfUnit || inRangeOfBase) {
+      // Attack!
+      if (u.atkTimer <= 0) {
+        u.atkTimer = u.def.atkRate;
+        const unitY = groundY + u.laneOffset - 18 * u.def.scale;
+
+        if (u.def.range > 95) {
+          // Ranged / Siege / Air / Laser attack
+          const tx = inRangeOfUnit ? closestEnemy.x : enemyBase.x;
+          const ty = inRangeOfUnit ? (groundY + closestEnemy.laneOffset - 16) : (groundY - 55);
+          const pType = u.def.weapon.includes('laser') ? 'red_laser'
+            : u.def.weapon.includes('plasma') ? 'plasma'
+            : u.def.weapon.includes('rifle') || u.def.weapon.includes('autocannon') || u.def.weapon.includes('turret') ? 'bullet'
+            : u.def.weapon.includes('missile') ? 'missile'
+            : u.def.weapon.includes('catapult') ? 'catapult'
+            : (u.def.pink ? 'pink_arrow' : 'arrow');
+          fireProjectile(u.team, u.x + dir * 18, unitY, tx, ty, u.def.dmg, pType);
+        } else {
+          // Melee clash on frontline
+          if (inRangeOfUnit) {
+            damageUnit(closestEnemy, u.def.dmg, isBlue);
+          } else if (inRangeOfBase) {
+            damageBase(enemyBase, u.def.dmg, isBlue);
+          }
+        }
+      }
+    } else if (!blockedByAlly) {
+      // Advance forward
+      u.x += dir * u.def.speed * dt;
+      u.walkPhase += dt * (u.def.speed * 0.16);
+    }
+  }
+
+  // Update Base Roof Turrets
+  updateBaseTurret('blue', state.blueBase, redUnits, dt, groundY);
+  updateBaseTurret('red', state.redBase, blueUnits, dt, groundY);
+
+  // Update Projectiles
+  for (let i = state.projectiles.length - 1; i >= 0; i--) {
+    const p = state.projectiles[i];
+    p.life -= dt;
+    p.vy += p.gravity * dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+
+    if (p.life <= 0 || p.y > groundY + 12) {
+      if (p.y > groundY + 12) {
+        spawnParticles(p.x, groundY, '#fbbf24', 5);
+      }
+      state.projectiles.splice(i, 1);
+      continue;
+    }
+
+    const isBlue = p.team === 'blue';
+    const enemies = isBlue ? redUnits : blueUnits;
+    const enemyBase = isBlue ? state.redBase : state.blueBase;
+    let hit = false;
+
+    for (const e of enemies) {
+      const ey = groundY + e.laneOffset - 18 * e.def.scale;
+      if (Math.abs(p.x - e.x) < 24 * e.def.scale && Math.abs(p.y - ey) < 28 * e.def.scale) {
+        damageUnit(e, p.damage, isBlue);
+        // Splash damage for catapults/boulders/missiles
+        if (p.projType === 'boulder' || p.projType === 'stone' || p.projType === 'catapult' || p.projType === 'missile') {
+          for (const splashE of enemies) {
+            if (splashE !== e && Math.abs(splashE.x - p.x) < 55) {
+              damageUnit(splashE, Math.round(p.damage * 0.45), isBlue);
+            }
+          }
+        }
+        hit = true;
+        break;
+      }
+    }
+
+    if (!hit && Math.abs(p.x - enemyBase.x) < 68 && p.y > groundY - 140) {
+      damageBase(enemyBase, p.damage, isBlue);
+      hit = true;
+    }
+
+    if (hit) {
+      state.projectiles.splice(i, 1);
+    }
+  }
+
+  // Remove dead units & award gold
+  for (let i = state.units.length - 1; i >= 0; i--) {
+    const u = state.units[i];
+    if (u.hp <= 0) {
+      const uy = groundY + u.laneOffset - 16;
+      spawnParticles(u.x, uy, u.team === 'blue' ? '#60a5fa' : '#fb7185', 12);
+      if (u.team === 'red') {
+        // Player gains gold equal to defeated enemy's value
+        state.gold += u.def.cost;
+      } else if (state.mode === 'simulation') {
+        state.aiGold += Math.round(u.def.cost * 0.5);
+      }
+      state.units.splice(i, 1);
+      updateHUD();
+    }
+  }
+
+  // Update Particles
+  for (let i = state.particles.length - 1; i >= 0; i--) {
+    const pt = state.particles[i];
+    pt.life -= dt;
+    pt.vy += 260 * dt;
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    if (pt.life <= 0) {
+      state.particles.splice(i, 1);
+    }
+  }
+}
+
+function updateBaseTurret(team, baseObj, enemies, dt, groundY) {
+  if (!baseObj.turret) return;
+  baseObj.turretCd = Math.max(0, baseObj.turretCd - dt);
+  if (baseObj.turretCd > 0) return;
+
+  const isBlue = team === 'blue';
+  const dir = isBlue ? 1 : -1;
+  const turretX = baseObj.x + dir * 10;
+  const turretY = groundY - 122;
+
+  let target = null;
+  let bestDist = Infinity;
+  for (const e of enemies) {
+    const d = (e.x - turretX) * dir;
+    if (d > 0 && d <= baseObj.turret.range && d < bestDist) {
+      bestDist = d;
+      target = e;
+    }
+  }
+
+  if (target) {
+    baseObj.turretCd = baseObj.turret.cooldown;
+    const ty = groundY + target.laneOffset - 16;
+    fireProjectile(team, turretX, turretY, target.x, ty, baseObj.turret.damage, baseObj.turret.projType);
+  }
+}
+
+function damageUnit(unit, amount, attackerIsBlue) {
+  unit.hp -= amount;
+  unit.hitFlash = 1;
+  spawnParticles(unit.x, getGroundY() + unit.laneOffset - 18, attackerIsBlue ? '#38bdf8' : '#f43f5e', 4);
+}
+
+function damageBase(baseObj, amount, attackerIsBlue) {
+  baseObj.hp = Math.max(0, baseObj.hp - amount);
+  spawnParticles(baseObj.x, getGroundY() - 55, '#f59e0b', 7);
+  updateHUD();
+  if (baseObj.hp <= 0) {
+    triggerMatchEnd(attackerIsBlue);
+  }
+}
+
+// ============================================================================
+// 9. GERÇEKÇİ 2D ÇİZİM MOTORU (GÖLGELER, UZUVLU KARAKTERLER, YAPILAR)
+// ============================================================================
+function render() {
+  const w = canvas.width;
+  const h = canvas.height;
+  const groundY = getGroundY();
+  const biome = BIOMES[state.biomeIndex];
+
+  // 1. Sky Gradient
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+  skyGrad.addColorStop(0, biome.skyTop);
+  skyGrad.addColorStop(1, biome.skyBottom);
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, w, groundY);
+
+  // Subtle sun / moon glow
+  ctx.save();
+  ctx.fillStyle = biome.accent;
+  ctx.globalAlpha = 0.16;
+  ctx.beginPath();
+  ctx.arc(w * 0.76, groundY * 0.28, 70, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Apply Camera Transform
+  ctx.save();
+  ctx.scale(state.camera.zoom, state.camera.zoom);
+  ctx.translate(-state.camera.x, 0);
+
+  // 2. Distant Parallax Hills / Mountains
+  ctx.fillStyle = biome.groundDeep;
+  ctx.globalAlpha = 0.38;
+  ctx.beginPath();
+  ctx.moveTo(0, groundY);
+  for (let mx = 0; mx <= WORLD_WIDTH; mx += 180) {
+    const mh = 45 + Math.sin(mx * 0.004 + state.biomeIndex) * 32 + Math.cos(mx * 0.009) * 20;
+    ctx.lineTo(mx, groundY - mh);
+  }
+  ctx.lineTo(WORLD_WIDTH, groundY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.globalAlpha = 1;
+
+  // 3. Biome Environment Props (Trees, Cacti, Volcanoes, Icebergs, Sakura)
+  drawBiomeProps(groundY, biome);
+
+  // 4. Ground Layers
+  const groundGrad = ctx.createLinearGradient(0, groundY, 0, h / state.camera.zoom);
+  groundGrad.addColorStop(0, biome.groundTop);
+  groundGrad.addColorStop(0.22, biome.groundMid);
+  groundGrad.addColorStop(1, biome.groundDeep);
+  ctx.fillStyle = groundGrad;
+  ctx.fillRect(0, groundY, WORLD_WIDTH, (h / state.camera.zoom) - groundY + 40);
+
+  // Ground top grass/sand rim highlight
+  ctx.fillStyle = biome.accent;
+  ctx.globalAlpha = 0.35;
+  ctx.fillRect(0, groundY, WORLD_WIDTH, 5);
+  ctx.globalAlpha = 1;
+
+  // 5. Bases (Left = Blue Player, Right = Red Enemy)
+  drawBaseStructure('blue', state.blueBase.x, groundY, ERAS[state.playerEraIndex], state.blueBase);
+  drawBaseStructure('red', state.redBase.x, groundY, ERAS[state.enemyEraIndex], state.redBase);
+
+  // 6. Placement Preview Cursor in Editor/Deployment
+  if (state.selectedUnitToPlace && state.activeDrawer === 'units') {
+    const previewTeam = state.mode === 'editor' ? state.editorPlaceTeam : 'blue';
+    ctx.save();
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = previewTeam === 'blue' ? '#3b82f6' : '#ef4444';
+    ctx.beginPath();
+    ctx.ellipse(lastMouseWorldX, groundY, 22, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 7. Sort Units by Y-lane for proper 2.5D overlap
+  const sortedUnits = [...state.units].sort((a, b) => a.laneOffset - b.laneOffset);
+  for (const u of sortedUnits) {
+    drawUnit(u, groundY);
+  }
+
+  // 8. Projectiles
+  drawProjectiles();
+
+  // 9. Particles
+  for (const pt of state.particles) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+    ctx.fillStyle = pt.color;
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 10. Rain overlay if rainy biome
+  if (biome.rain) {
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.5)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (const r of state.raindrops) {
+      ctx.moveTo(r.x, r.y);
+      ctx.lineTo(r.x - 4, r.y + r.len);
+    }
+    ctx.stroke();
+  }
+
+  ctx.restore();
+
+  // 11. Update Minimap
+  drawMinimap();
+}
+
+function drawBiomeProps(groundY, biome) {
+  for (const prop of state.biomeProps) {
+    ctx.save();
+    ctx.translate(prop.x, groundY);
+    ctx.scale(prop.scale, prop.scale);
+
+    if (biome.id === 'col') {
+      // Cactus
+      ctx.fillStyle = '#15803d';
+      ctx.beginPath();
+      ctx.roundRect(-5, -42, 10, 42, 5);
+      ctx.roundRect(-14, -30, 10, 6, 3);
+      ctx.roundRect(-14, -38, 6, 12, 3);
+      ctx.roundRect(4, -24, 10, 6, 3);
+      ctx.roundRect(8, -34, 6, 14, 3);
+      ctx.fill();
+    } else if (biome.id === 'kutup') {
+      // Ice crystal / Pine
+      ctx.fillStyle = '#bae6fd';
+      ctx.beginPath();
+      ctx.moveTo(-16, 0);
+      ctx.lineTo(-4, -38);
+      ctx.lineTo(6, -18);
+      ctx.lineTo(14, -44);
+      ctx.lineTo(22, 0);
+      ctx.closePath();
+      ctx.fill();
+    } else if (biome.id === 'yanardag') {
+      // Volcanic rock & lava crack
+      ctx.fillStyle = '#1c1917';
+      ctx.beginPath();
+      ctx.moveTo(-24, 0);
+      ctx.lineTo(-10, -34);
+      ctx.lineTo(8, -28);
+      ctx.lineTo(22, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#f97316';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-4, -28);
+      ctx.lineTo(2, -10);
+      ctx.stroke();
+    } else if (biome.id === 'pembis') {
+      // Sakura tree
+      ctx.fillStyle = '#701a75';
+      ctx.fillRect(-4, -34, 8, 34);
+      ctx.fillStyle = '#f472b6';
+      ctx.beginPath();
+      ctx.arc(0, -42, 20, 0, Math.PI * 2);
+      ctx.arc(-14, -34, 14, 0, Math.PI * 2);
+      ctx.arc(14, -34, 14, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Lush Tree / Rainforest / Swamp
+      ctx.fillStyle = '#451a03';
+      ctx.fillRect(-4, -34, 8, 34);
+      ctx.fillStyle = biome.id === 'bataklik' ? '#3f6212' : '#16a34a';
+      ctx.beginPath();
+      ctx.arc(0, -42, 19, 0, Math.PI * 2);
+      ctx.arc(-13, -33, 13, 0, Math.PI * 2);
+      ctx.arc(13, -33, 13, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+}
+
+function drawBaseStructure(team, x, groundY, era, baseState) {
+  const isBlue = team === 'blue';
+  const factionTint = (!isBlue && era.specialTint) ? era.specialTint : null;
+  const primary = factionTint || (isBlue ? '#2563eb' : '#e11d48');
+  const secondary = factionTint || (isBlue ? '#60a5fa' : '#fb7185');
+
+  ctx.save();
+  ctx.translate(x, groundY);
+
+  // Ground Shadow
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+  ctx.beginPath();
+  ctx.ellipse(0, 4, 82, 14, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (era.id === 'eski') {
+    // Mağara (Cave)
+    ctx.fillStyle = '#57534e';
+    ctx.beginPath();
+    ctx.moveTo(-72, 0);
+    ctx.quadraticCurveTo(-65, -118, 0, -122);
+    ctx.quadraticCurveTo(65, -118, 72, 0);
+    ctx.closePath();
+    ctx.fill();
+    // Cave dark entrance
+    ctx.fillStyle = '#1c1917';
+    ctx.beginPath();
+    ctx.arc(isBlue ? 14 : -14, 0, 38, Math.PI, 0);
+    ctx.fill();
+  } else if (era.id === 'orta' || era.id === 'zumrut') {
+    // Kale / Süslü Kale
+    ctx.fillStyle = era.id === 'zumrut' ? '#fdf2f8' : '#64748b';
+    ctx.fillRect(-62, -115, 124, 115);
+    // Battlements
+    for (let bx = -62; bx <= 42; bx += 26) {
+      ctx.fillRect(bx, -130, 16, 15);
+    }
+    // Gate
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.arc(0, 0, 28, Math.PI, 0);
+    ctx.fill();
+  } else if (era.id === 'demir') {
+    // Saray (Palace)
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(-68, -115, 136, 115);
+    ctx.fillStyle = '#ca8a04';
+    ctx.beginPath();
+    ctx.arc(0, -115, 42, Math.PI, 0);
+    ctx.fill();
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(-20, -48, 40, 48);
+  } else if (era.id === 'teknoloji') {
+    // Askeri Üs (Military Bunker)
+    ctx.fillStyle = '#334155';
+    ctx.beginPath();
+    ctx.moveTo(-75, 0);
+    ctx.lineTo(-58, -110);
+    ctx.lineTo(58, -110);
+    ctx.lineTo(75, 0);
+    ctx.closePath();
+    ctx.fill();
+    // Radar dish
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, -110);
+    ctx.lineTo(0, -138);
+    ctx.arc(0, -142, 14, 0.2, Math.PI - 0.2);
+    ctx.stroke();
+  } else {
+    // İleri Çağ: Yüksek Güvenlikli Uzay Binası
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = secondary;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-72, 0);
+    ctx.lineTo(-48, -135);
+    ctx.lineTo(48, -135);
+    ctx.lineTo(72, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Energy Core
+    ctx.fillStyle = secondary;
+    ctx.beginPath();
+    ctx.arc(0, -68, 18, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Team Banner Flag
+  ctx.fillStyle = primary;
+  ctx.fillRect(-6, -155, 4, 42);
+  ctx.beginPath();
+  ctx.moveTo(-2, -155);
+  ctx.lineTo(isBlue ? 32 : -36, -145);
+  ctx.lineTo(-2, -135);
+  ctx.closePath();
+  ctx.fill();
+
+  // Roof Mounted Turret Weapon (Single Top Slot)
+  if (baseState.turret) {
+    ctx.save();
+    ctx.translate(0, -122);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(-16, -10, 32, 12);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(isBlue ? 6 : -28, -8, 22, 7);
+    ctx.restore();
+  }
+
+  // Base HP Bar above structure
+  const hpRatio = Math.max(0, baseState.hp / baseState.maxHp);
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+  ctx.fillRect(-52, -176, 104, 10);
+  ctx.fillStyle = primary;
+  ctx.fillRect(-50, -174, 100 * hpRatio, 6);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(`${era.base.name} (${Math.ceil(baseState.hp)})`, 0, -182);
+
+  ctx.restore();
+}
+
+function drawUnit(u, groundY) {
+  const isBlue = u.team === 'blue';
+  const dir = isBlue ? 1 : -1;
+  const scale = u.def.scale || 1;
+  const baseY = groundY + u.laneOffset;
+  const uTint = (!isBlue && ERAS[state.enemyEraIndex]?.specialTint)
+    ? ERAS[state.enemyEraIndex].specialTint
+    : (u.def.pink ? '#ec4899' : u.def.yellow ? '#eab308' : null);
+  const teamColor = isBlue ? '#3b82f6' : (uTint || '#ef4444');
+
+  ctx.save();
+  ctx.translate(u.x, baseY);
+
+  // Dynamic Ground Shadow
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+  ctx.beginPath();
+  ctx.ellipse(0, u.def.flying ? -u.laneOffset : 4, 16 * scale, 5 * scale, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Team Ring on Ground
+  ctx.strokeStyle = teamColor;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(0, 4, 15 * scale, 4.5 * scale, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.save();
+  ctx.scale(dir * scale, scale);
+
+  if (u.hitFlash > 0) {
+    ctx.filter = 'brightness(1.8)';
+  }
+
+  const swing = Math.sin(u.walkPhase) * 6;
+
+  if (u.def.type === 'tank' || u.def.type === 'laser_tank' || u.def.type === 'vehicle') {
+    // Vehicle / Tank Body
+    ctx.fillStyle = isBlue ? '#1d4ed8' : '#b91c1c';
+    ctx.beginPath();
+    ctx.roundRect(-24, -22, 48, 16, 5);
+    ctx.fill();
+    // Wheels / Treads
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.roundRect(-26, -9, 52, 9, 4);
+    ctx.fill();
+    // Turret & Barrel
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(-12, -31, 24, 10);
+    ctx.fillStyle = u.def.type === 'laser_tank' ? '#f43f5e' : '#94a3b8';
+    ctx.fillRect(10, -28, 22, 5);
+  } else if (u.def.flying) {
+    // Helicopter / Jet / Spaceship
+    const hover = Math.sin(state.time * 6 + u.walkPhase) * 4;
+    ctx.translate(0, hover);
+    ctx.fillStyle = isBlue ? '#2563eb' : '#dc2626';
+    ctx.beginPath();
+    ctx.ellipse(0, -14, 26, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Cockpit
+    ctx.fillStyle = '#bae6fd';
+    ctx.beginPath();
+    ctx.ellipse(10, -16, 10, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Rotor / Wings
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-24, -26);
+    ctx.lineTo(24, -26);
+    ctx.stroke();
+  } else if (u.def.type === 'siege') {
+    // Catapult
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(-24, -14, 48, 8);
+    ctx.fillStyle = '#1c1917';
+    ctx.beginPath();
+    ctx.arc(-14, -4, 6, 0, Math.PI * 2);
+    ctx.arc(14, -4, 6, 0, Math.PI * 2);
+    ctx.fill();
+    // Throwing Arm
+    ctx.strokeStyle = '#92400e';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(0, -14);
+    ctx.lineTo(-16, -34);
+    ctx.stroke();
+  } else if (u.def.type === 'trex' || u.def.type === 'dino_rider') {
+    // Dinosaur Body
+    ctx.fillStyle = u.def.type === 'trex' ? '#15803d' : '#b45309';
+    ctx.beginPath();
+    ctx.ellipse(0, -22, 22, 12, -0.15, 0, Math.PI * 2);
+    ctx.fill();
+    // Dino Head & Tail
+    ctx.beginPath();
+    ctx.moveTo(-18, -22);
+    ctx.lineTo(-36, -16);
+    ctx.lineTo(-18, -15);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.roundRect(14, -36, 16, 12, 4);
+    ctx.fill();
+    // Dino Legs
+    ctx.strokeStyle = '#14532d';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-6, -12);
+    ctx.lineTo(-6 + swing, 0);
+    ctx.moveTo(8, -12);
+    ctx.lineTo(8 - swing, 0);
+    ctx.stroke();
+    // Rider if Dino Rider
+    if (u.def.type === 'dino_rider') {
+      drawHumanFigure(0, -32, teamColor, 0, u.def);
+    }
+  } else if (u.def.type === 'cavalry') {
+    // Warhorse
+    ctx.fillStyle = '#78350f';
+    ctx.beginPath();
+    ctx.roundRect(-16, -22, 32, 12, 5);
+    ctx.fill();
+    ctx.fillRect(10, -32, 8, 12);
+    // Horse Legs
+    ctx.strokeStyle = '#451a03';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-12, -10);
+    ctx.lineTo(-12 + swing, 0);
+    ctx.moveTo(12, -10);
+    ctx.lineTo(12 - swing, 0);
+    ctx.stroke();
+    // Rider
+    drawHumanFigure(0, -22, teamColor, 0, u.def);
+  } else {
+    // Standard Anatomical Human / Robot / Boss Figure
+    drawHumanFigure(0, 0, teamColor, swing, u.def);
+  }
+
+  ctx.restore();
+
+  // HP Number & Health Bar Above Head
+  const topY = -44 * scale - (u.def.flying ? 10 : 0);
+  const hpRatio = Math.max(0, u.hp / u.maxHp);
+  const barW = 28;
+
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+  ctx.fillRect(-barW / 2 - 1, topY - 6, barW + 2, 6);
+  ctx.fillStyle = teamColor;
+  ctx.fillRect(-barW / 2, topY - 5, barW * hpRatio, 4);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 10px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(Math.ceil(u.hp), 0, topY - 9);
+
+  ctx.restore();
+}
+
+function drawHumanFigure(offsetX, offsetY, armorColor, swing, def) {
+  ctx.save();
+  ctx.translate(offsetX, offsetY);
+
+  const isRobot = def.type === 'mech' || def.type === 'boss_mech' || def.type === 'cyber_infantry';
+  const skinColor = isRobot ? '#94a3b8' : '#fed7aa';
+
+  // Legs & Feet (Animated walking stride)
+  ctx.strokeStyle = isRobot ? '#475569' : '#1e293b';
+  ctx.lineWidth = 3.2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  // Left leg + foot
+  ctx.moveTo(-2, -14);
+  ctx.lineTo(-3 + swing, -2);
+  ctx.lineTo(0 + swing, -1);
+  // Right leg + foot
+  ctx.moveTo(2, -14);
+  ctx.lineTo(3 - swing, -2);
+  ctx.lineTo(6 - swing, -1);
+  ctx.stroke();
+
+  // Torso / Chest
+  ctx.fillStyle = armorColor;
+  ctx.beginPath();
+  ctx.roundRect(-6, -28, 12, 15, 3);
+  ctx.fill();
+
+  // Head
+  ctx.fillStyle = skinColor;
+  ctx.beginPath();
+  ctx.arc(0, -34, 5.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Hair / Crown / Helmet / Visor
+  if (def.crown) {
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.moveTo(-5, -38);
+    ctx.lineTo(-3, -43);
+    ctx.lineTo(0, -39);
+    ctx.lineTo(3, -43);
+    ctx.lineTo(5, -38);
+    ctx.closePath();
+    ctx.fill();
+  } else if (def.female) {
+    ctx.fillStyle = def.pink ? '#be185d' : '#78350f';
+    ctx.beginPath();
+    ctx.arc(-2, -35, 5.5, 0.8, Math.PI * 1.7);
+    ctx.fill();
+  } else if (def.visor || isRobot) {
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(0, -36, 5, 2.5);
+  }
+
+  // Arms & Hands
+  ctx.strokeStyle = skinColor;
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(0, -25);
+  ctx.lineTo(8, -21 - swing * 0.3);
+  ctx.stroke();
+
+  // Weapon in Hand
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 2.2;
+  if (def.weapon.includes('bow')) {
+    ctx.strokeStyle = '#b45309';
+    ctx.beginPath();
+    ctx.arc(9, -22, 8, -Math.PI * 0.45, Math.PI * 0.45);
+    ctx.stroke();
+  } else if (def.weapon.includes('rifle') || def.weapon.includes('cannon')) {
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(4, -24, 15, 3.5);
+  } else if (def.weapon.includes('spear') || def.weapon.includes('lance')) {
+    ctx.beginPath();
+    ctx.moveTo(2, -18);
+    ctx.lineTo(22, -26);
+    ctx.stroke();
+  } else {
+    // Sword / Club / Mace / Axe
+    ctx.beginPath();
+    ctx.moveTo(8, -21);
+    ctx.lineTo(16, -31);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function drawProjectiles() {
+  for (const p of state.projectiles) {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    const angle = Math.atan2(p.vy, p.vx);
+    ctx.rotate(angle);
+
+    if (p.projType === 'red_laser' || p.projType === 'laser_beam') {
+      ctx.fillStyle = '#f43f5e';
+      ctx.shadowColor = '#f43f5e';
+      ctx.shadowBlur = 10;
+      ctx.fillRect(-16, -2.5, 32, 5);
+    } else if (p.projType === 'plasma') {
+      ctx.fillStyle = '#38bdf8';
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 10, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (p.projType === 'bullet') {
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(-7, -1.5, 14, 3);
+    } else if (p.projType === 'boulder' || p.projType === 'stone' || p.projType === 'catapult' || p.projType === 'cannonball') {
+      ctx.fillStyle = p.projType === 'cannonball' ? '#1e293b' : '#78716c';
+      ctx.beginPath();
+      ctx.arc(0, 0, p.projType === 'boulder' ? 9 : 7, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (p.projType === 'missile') {
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(-10, -2.5, 20, 5);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(6, -2.5, 5, 5);
+    } else {
+      // Arrow
+      ctx.strokeStyle = p.projType === 'pink_arrow' ? '#f472b6' : '#fef08a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-10, 0);
+      ctx.lineTo(10, 0);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+}
+
+function drawMinimap() {
+  if (!miniCtx) return;
+  const mw = miniCanvas.width;
+  const mh = miniCanvas.height;
+  const biome = BIOMES[state.biomeIndex];
+
+  miniCtx.fillStyle = biome.skyTop;
+  miniCtx.fillRect(0, 0, mw, mh);
+  miniCtx.fillStyle = biome.groundTop;
+  miniCtx.fillRect(0, mh * 0.72, mw, mh * 0.28);
+
+  // Bases
+  miniCtx.fillStyle = '#3b82f6';
+  miniCtx.fillRect((state.blueBase.x / WORLD_WIDTH) * mw - 4, mh * 0.35, 8, mh * 0.37);
+  miniCtx.fillStyle = '#ef4444';
+  miniCtx.fillRect((state.redBase.x / WORLD_WIDTH) * mw - 4, mh * 0.35, 8, mh * 0.37);
+
+  // Units
+  for (const u of state.units) {
+    miniCtx.fillStyle = u.team === 'blue' ? '#60a5fa' : '#fb7185';
+    miniCtx.fillRect((u.x / WORLD_WIDTH) * mw - 1.5, mh * 0.56, 3, 6);
+  }
+
+  // Camera Viewport Box
+  const viewW = (canvas.width / state.camera.zoom / WORLD_WIDTH) * mw;
+  const viewX = (state.camera.x / WORLD_WIDTH) * mw;
+  miniCtx.strokeStyle = '#ffffff';
+  miniCtx.lineWidth = 1.5;
+  miniCtx.strokeRect(viewX, 1, Math.min(mw - viewX, viewW), mh - 2);
+}
+
+// ============================================================================
+// 10. HUD & MENÜ GÜNCELLEMELERİ
+// ============================================================================
+function updateHUD() {
+  const biome = BIOMES[state.biomeIndex];
+  const pEra = ERAS[state.playerEraIndex];
+  const eEra = ERAS[state.enemyEraIndex];
+
+  document.getElementById('hudGold').textContent = Math.floor(state.gold).toLocaleString('tr-TR');
+  document.getElementById('hudBiomeIcon').textContent = biome.icon;
+  document.getElementById('hudBiomeName').textContent = biome.name;
+  document.getElementById('hudEraIcon').textContent = pEra.icon;
+  document.getElementById('hudEraName').textContent = pEra.name;
+
+  // Base HP HUD
+  document.getElementById('ourBaseName').textContent = `Yapımız: ${pEra.base.name}`;
+  document.getElementById('ourBaseHpText').textContent = `${Math.ceil(state.blueBase.hp)} / ${state.blueBase.maxHp}`;
+  document.getElementById('ourBaseHpBar').style.width = `${Math.max(0, (state.blueBase.hp / state.blueBase.maxHp) * 100)}%`;
+
+  document.getElementById('enemyBaseName').textContent = `Düşman: ${eEra.base.name}`;
+  document.getElementById('enemyBaseHpText').textContent = `${Math.ceil(state.redBase.hp)} / ${state.redBase.maxHp}`;
+  document.getElementById('enemyBaseHpBar').style.width = `${Math.max(0, (state.redBase.hp / state.redBase.maxHp) * 100)}%`;
+
+  // Top center stage banner
+  const stageBanner = document.getElementById('stageBanner');
+  if (state.mode === 'simulation') {
+    stageBanner.classList.remove('hidden');
+    stageBanner.classList.add('flex');
+    document.getElementById('stageLabel').textContent = `AŞAMA ${state.simStage + 1} / ${ERAS.length}`;
+    document.getElementById('enemyFactionLabel').textContent = `Düşman: ${eEra.name} (${eEra.factionName})`;
+  } else {
+    stageBanner.classList.remove('hidden');
+    stageBanner.classList.add('flex');
+    document.getElementById('stageLabel').textContent = 'EDİTÖR MODU (SERBEST SAVAŞ)';
+    document.getElementById('enemyFactionLabel').textContent = `${pEra.name} vs ${eEra.name}`;
+  }
+
+  renderBiomeDropdown();
+  renderEraDropdown();
+}
+
+function renderBiomeDropdown() {
+  const list = document.getElementById('biomeList');
+  list.innerHTML = '';
+  BIOMES.forEach((b, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `w-full flex items-center justify-between rounded-xl px-3 py-2 text-xs font-bold transition ${
+      idx === state.biomeIndex ? 'bg-cyan-600/30 border border-cyan-400/50 text-cyan-200' : 'hover:bg-slate-800 text-slate-300'
+    }`;
+    btn.innerHTML = `<span>${b.icon} ${b.name}</span>${idx === state.biomeIndex ? '<span>✓</span>' : ''}`;
+    btn.onclick = () => {
+      state.biomeIndex = idx;
+      generateBiomeProps();
+      document.getElementById('biomeMenu').classList.add('hidden');
+      updateHUD();
+      showToast(`🌍 Harita biyomu "${b.name}" olarak değiştirildi!`);
+    };
+    list.appendChild(btn);
+  });
+}
+
+function renderEraDropdown() {
+  const pList = document.getElementById('playerEraList');
+  pList.innerHTML = '';
+
+  ERAS.forEach((era, idx) => {
+    const isCurrent = idx === state.playerEraIndex;
+    const isUnlocked = idx <= state.playerEraIndex;
+    const isNext = idx === state.playerEraIndex + 1;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    if (state.mode === 'editor') {
+      btn.className = `w-full flex items-center justify-between rounded-xl px-3 py-2 text-xs font-bold transition ${
+        isCurrent ? 'bg-blue-600 text-white' : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700'
+      }`;
+      btn.innerHTML = `<span>${era.icon} ${era.name}</span><span>${isCurrent ? 'Seçili' : 'Seç'}</span>`;
+      btn.onclick = () => {
+        upgradePlayerEra(idx);
+        document.getElementById('eraMenu').classList.add('hidden');
+      };
+    } else {
+      btn.className = `w-full flex items-center justify-between rounded-xl px-3 py-2 text-xs font-bold transition ${
+        isCurrent ? 'bg-indigo-600 text-white'
+        : isNext ? 'bg-amber-500/20 border border-amber-400/50 text-amber-200 hover:bg-amber-500/30'
+        : isUnlocked ? 'bg-slate-800/60 text-slate-400'
+        : 'bg-slate-900/60 text-slate-500 cursor-not-allowed'
+      }`;
+      const rightLabel = isCurrent ? 'Mevcut'
+        : isUnlocked ? 'Açıldı'
+        : `${era.unlockCost.toLocaleString('tr-TR')} 💰`;
+      btn.innerHTML = `<span>${era.icon} ${era.name}</span><span>${rightLabel}</span>`;
+      if (isNext) {
+        btn.onclick = () => {
+          upgradePlayerEra(idx);
+          document.getElementById('eraMenu').classList.add('hidden');
+        };
+      }
+    }
+    pList.appendChild(btn);
+  });
+
+  // Editor enemy era selector
+  const enemySec = document.getElementById('editorEnemyEraSection');
+  if (state.mode === 'editor') {
+    enemySec.classList.remove('hidden');
+    const eList = document.getElementById('enemyEraList');
+    eList.innerHTML = '';
+    ERAS.forEach((era, idx) => {
+      const active = idx === state.enemyEraIndex;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${
+        active ? 'bg-rose-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+      }`;
+      btn.textContent = `${era.icon} ${era.name}`;
+      btn.onclick = () => {
+        state.enemyEraIndex = idx;
+        setupBasesForCurrentEras(false);
+        updateHUD();
+        if (state.activeDrawer === 'units') renderUnitDrawer();
+        showToast(`🚩 Düşman çağı "${era.name}" oldu!`);
+      };
+      eList.appendChild(btn);
+    });
+  } else {
+    enemySec.classList.add('hidden');
+  }
+}
+
+function renderUnitDrawer() {
+  const drawer = document.getElementById('actionDrawer');
+  const title = document.getElementById('drawerTitle');
+  const hint = document.getElementById('placementHint');
+  const content = document.getElementById('drawerContent');
+
+  drawer.classList.remove('hidden');
+  hint.classList.remove('hidden');
+
+  const activeTeam = state.mode === 'editor' ? state.editorPlaceTeam : 'blue';
+  const era = activeTeam === 'blue' ? ERAS[state.playerEraIndex] : ERAS[state.enemyEraIndex];
+
+  title.textContent = `${era.icon} ${era.name} Birlikleri (${activeTeam === 'blue' ? 'Mavi Takım' : 'Kırmızı Takım'})`;
+  content.innerHTML = '';
+
+  era.units.forEach(u => {
+    const isSelected = state.selectedUnitToPlace && state.selectedUnitToPlace.id === u.id;
+    const card = document.createElement('div');
+    card.className = `flex-shrink-0 w-36 rounded-xl border p-2.5 flex flex-col justify-between transition cursor-pointer ${
+      isSelected ? 'border-cyan-400 bg-cyan-950/60 shadow-lg' : 'border-slate-700 bg-slate-800/90 hover:border-slate-500'
+    }`;
+    card.innerHTML = `
+      <div>
+        <div class="flex items-center justify-between text-[11px] font-black">
+          <span class="text-amber-400">💰 ${u.cost}</span>
+          <span class="text-rose-400">❤️ ${u.hp}</span>
+        </div>
+        <div class="mt-1 text-xs font-extrabold text-white leading-snug line-clamp-2">${u.name}</div>
+        <div class="mt-1 text-[10px] text-slate-400">⚔️ Hasar: ${u.dmg}</div>
+      </div>
+      <div class="mt-2 flex gap-1">
+        <button type="button" class="btn-spawn-base flex-1 rounded-lg bg-blue-600 py-1 text-[11px] font-extrabold text-white hover:bg-blue-500">Kaleden</button>
+        <button type="button" class="btn-pick-map rounded-lg bg-slate-700 px-2 py-1 text-[11px] font-bold text-cyan-300 hover:bg-slate-600" title="Haritada tıkla yerleştir">📍</button>
+      </div>
+    `;
+
+    card.querySelector('.btn-spawn-base').onclick = (e) => {
+      e.stopPropagation();
+      spawnUnit(activeTeam, u, null, state.mode === 'editor');
+    };
+
+    card.querySelector('.btn-pick-map').onclick = (e) => {
+      e.stopPropagation();
+      state.selectedUnitToPlace = u;
+      renderUnitDrawer();
+      showToast(`📍 "${u.name}" seçildi! Haritada istediğin yere tıkla.`);
+    };
+
+    card.onclick = () => {
+      state.selectedUnitToPlace = u;
+      renderUnitDrawer();
+      spawnUnit(activeTeam, u, null, state.mode === 'editor');
+    };
+
+    content.appendChild(card);
+  });
+}
+
+function renderTurretDrawer() {
+  const drawer = document.getElementById('actionDrawer');
+  const title = document.getElementById('drawerTitle');
+  const hint = document.getElementById('placementHint');
+  const content = document.getElementById('drawerContent');
+
+  drawer.classList.remove('hidden');
+  hint.classList.add('hidden');
+
+  const era = ERAS[state.playerEraIndex];
+  const t = era.turret;
+  const alreadyMounted = state.blueBase.turret && state.blueBase.turret.name === t.name;
+
+  title.textContent = `🗼 Yapının Üzeri Savunma Silahı (${era.base.name})`;
+  content.innerHTML = `
+    <div class="w-full flex flex-col sm:flex-row items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-slate-800/90 p-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="text-sm font-black text-amber-300">${t.name}</span>
+          <span class="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-xs font-extrabold text-amber-300">💰 ${t.cost} Para</span>
+          <span class="rounded-full bg-rose-500/20 px-2.5 py-0.5 text-xs font-extrabold text-rose-300">💥 ${t.damage} Hasar</span>
+        </div>
+        <p class="mt-1 text-xs text-slate-300">${t.desc}</p>
+      </div>
+      <button id="btnConfirmTurret" type="button" class="w-full sm:w-auto rounded-xl ${
+        alreadyMounted ? 'bg-emerald-700 text-emerald-100' : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+      } px-5 py-2.5 text-xs sm:text-sm font-black shadow-lg transition">
+        ${alreadyMounted ? '✓ Yapının Üstüne Kuruldu' : '🗼 Yapının Üstüne Yerleştir'}
+      </button>
+    </div>
+  `;
+
+  document.getElementById('btnConfirmTurret').onclick = buyTowerTurret;
+}
+
+// ============================================================================
+// 11. ETKİLEŞİM, KAMERA SÜRÜKLEME, ZOOM VE BUTON BAĞLANTILARI
+// ============================================================================
+let lastMouseWorldX = 400;
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (state.mode === 'menu') return;
+  state.camera.dragging = true;
+  state.camera.dragStartX = e.clientX;
+  state.camera.camStartX = state.camera.x;
+  state.camera.movedDistance = 0;
+  lastMouseWorldX = screenToWorldX(e.clientX);
+});
+
+window.addEventListener('pointermove', (e) => {
+  if (state.mode === 'menu') return;
+  lastMouseWorldX = screenToWorldX(e.clientX);
+
+  if (state.camera.dragging) {
+    const dx = e.clientX - state.camera.dragStartX;
+    state.camera.movedDistance += Math.abs(dx);
+    state.camera.x = state.camera.camStartX - dx / state.camera.zoom;
+    clampCamera();
+  }
+});
+
+window.addEventListener('pointerup', (e) => {
+  if (!state.camera.dragging) return;
+  const wasClick = state.camera.movedDistance < 8;
+  state.camera.dragging = false;
+
+  if (wasClick && state.selectedUnitToPlace && state.activeDrawer === 'units') {
+    const worldX = screenToWorldX(e.clientX);
+    const team = state.mode === 'editor' ? state.editorPlaceTeam : 'blue';
+    // In Simulation mode, allow placing on player's half of the battlefield
+    if (state.mode === 'simulation' && worldX > WORLD_WIDTH * 0.55) {
+      showToast('⚠️ Simülasyon modunda askerlerini kendi bölgene (sol yarıya) yerleştirebilirsin!');
+      return;
+    }
+    spawnUnit(team, state.selectedUnitToPlace, worldX, state.mode === 'editor');
+  }
+});
+
+canvas.addEventListener('wheel', (e) => {
+  if (state.mode === 'menu') return;
+  e.preventDefault();
+  const zoomDelta = e.deltaY < 0 ? 0.08 : -0.08;
+  state.camera.zoom = Math.max(0.55, Math.min(1.55, state.camera.zoom + zoomDelta));
+  clampCamera();
+}, { passive: false });
+
+// Minimap interaction
+if (miniCanvas) {
+  const handleMiniNav = (e) => {
+    const rect = miniCanvas.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const viewW = canvas.width / state.camera.zoom;
+    state.camera.x = ratio * WORLD_WIDTH - viewW / 2;
+    clampCamera();
+  };
+  miniCanvas.addEventListener('pointerdown', handleMiniNav);
+  miniCanvas.addEventListener('pointermove', (e) => {
+    if (e.buttons === 1) handleMiniNav(e);
+  });
+}
+
+// Main Menu Buttons
+document.getElementById('btnStartEditor').addEventListener('click', () => startGame('editor'));
+document.getElementById('btnStartSimulation').addEventListener('click', () => startGame('simulation'));
+
+// HUD Top-Left Buttons
+document.getElementById('btnMainMenu').addEventListener('click', () => {
+  clearInterval(stageCountdownInterval);
+  stageCountdownInterval = null;
+  state.mode = 'menu';
+  document.getElementById('hudOverlay').classList.add('hidden');
+  document.getElementById('hudOverlay').classList.remove('flex');
+  document.getElementById('endModal').classList.add('hidden');
+  document.getElementById('mainMenu').style.display = 'flex';
+});
+
+document.getElementById('btnPausePlay').addEventListener('click', () => {
+  state.paused = !state.paused;
+  document.getElementById('pauseIcon').textContent = state.paused ? '▶️' : '⏸️';
+  document.getElementById('pauseText').textContent = state.paused ? 'Devam Et' : 'Duraklat';
+});
+
+document.getElementById('btnSpeed').addEventListener('click', () => {
+  state.speedMultiplier = state.speedMultiplier === 1 ? 2 : state.speedMultiplier === 2 ? 3 : 1;
+  document.getElementById('btnSpeed').textContent = `${state.speedMultiplier}x`;
+});
+
+// HUD Top-Right Dropdowns
+document.getElementById('btnBiomeDropdown').addEventListener('click', (e) => {
+  e.stopPropagation();
+  document.getElementById('eraMenu').classList.add('hidden');
+  document.getElementById('biomeMenu').classList.toggle('hidden');
+});
+
+document.getElementById('btnEraPanel').addEventListener('click', (e) => {
+  e.stopPropagation();
+  document.getElementById('biomeMenu').classList.add('hidden');
+  document.getElementById('eraMenu').classList.toggle('hidden');
+});
+
+document.getElementById('btnEditorGold').addEventListener('click', () => {
+  state.gold += 5000;
+  updateHUD();
+  showToast('💰 +5.000 Para eklendi!');
+});
+
+// Editor Team Placement Switch
+document.getElementById('btnPlaceBlue').addEventListener('click', () => {
+  state.editorPlaceTeam = 'blue';
+  document.getElementById('btnPlaceBlue').className = 'rounded-xl bg-blue-600 px-3 py-1 text-xs font-extrabold text-white shadow';
+  document.getElementById('btnPlaceRed').className = 'rounded-xl bg-slate-800 px-3 py-1 text-xs font-extrabold text-slate-300 hover:bg-rose-900/50';
+  if (state.activeDrawer === 'units') renderUnitDrawer();
+});
+
+document.getElementById('btnPlaceRed').addEventListener('click', () => {
+  state.editorPlaceTeam = 'red';
+  document.getElementById('btnPlaceRed').className = 'rounded-xl bg-rose-600 px-3 py-1 text-xs font-extrabold text-white shadow';
+  document.getElementById('btnPlaceBlue').className = 'rounded-xl bg-slate-800 px-3 py-1 text-xs font-extrabold text-slate-300 hover:bg-blue-900/50';
+  if (state.activeDrawer === 'units') renderUnitDrawer();
+});
+
+document.getElementById('btnClearUnits').addEventListener('click', () => {
+  state.units = [];
+  state.projectiles = [];
+  showToast('🧹 Sahadaki tüm birlikler temizlendi!');
+});
+
+// HUD Bottom-Right Action Buttons
+document.getElementById('btnOpenUnits').addEventListener('click', () => {
+  if (state.activeDrawer === 'units') {
+    state.activeDrawer = null;
+    document.getElementById('actionDrawer').classList.add('hidden');
+  } else {
+    state.activeDrawer = 'units';
+    renderUnitDrawer();
+  }
+});
+
+document.getElementById('btnOpenTurret').addEventListener('click', () => {
+  if (state.activeDrawer === 'turret') {
+    state.activeDrawer = null;
+    document.getElementById('actionDrawer').classList.add('hidden');
+  } else {
+    state.activeDrawer = 'turret';
+    renderTurretDrawer();
+  }
+});
+
+document.getElementById('btnCloseDrawer').addEventListener('click', () => {
+  state.activeDrawer = null;
+  state.selectedUnitToPlace = null;
+  document.getElementById('actionDrawer').classList.add('hidden');
+});
+
+// End Modal Buttons
+document.getElementById('btnEndNext').addEventListener('click', advanceSimulationStage);
+document.getElementById('btnEndRetry').addEventListener('click', retryCurrentSimulationStage);
+document.getElementById('btnEndMenu').addEventListener('click', () => {
+  document.getElementById('btnMainMenu').click();
+});
+
+// Close popovers when clicking outside
+window.addEventListener('click', (e) => {
+  if (!e.target.closest('#btnBiomeDropdown') && !e.target.closest('#biomeMenu')) {
+    document.getElementById('biomeMenu').classList.add('hidden');
+  }
+  if (!e.target.closest('#btnEraPanel') && !e.target.closest('#eraMenu')) {
+    document.getElementById('eraMenu').classList.add('hidden');
+  }
+});
+
+// ============================================================================
+// 12. ANA OYUN DÖNGÜSÜ (60 FPS GAME LOOP)
+// ============================================================================
+let lastFrameTime = performance.now();
+
+function gameLoop(now) {
+  const rawDt = Math.min(0.05, (now - lastFrameTime) / 1000);
+  lastFrameTime = now;
+
+  const steps = state.speedMultiplier;
+  for (let s = 0; s < steps; s++) {
+    updateSimulation(rawDt);
+  }
+
+  render();
+  requestAnimationFrame(gameLoop);
+}
+
+window.onload = function () {
+  updateHUD();
+  requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
+```
